@@ -1554,3 +1554,19 @@ dropped (dir removed). V8 15.9.128.46 → 15.9.128.56 (shuttle-browser/v8 `ecc5e
 clean merge, fork patches intact). Remove-only manifests and prune-deps: nothing new. Builds: VM linux-lto 9 min
 (19/19), Mac dev out/Sccache 8,820 steps 3h32m (18/18), Linux dev MAGWIN 224 min (19/19 headless + X11).
 Review: `_docs/reviews/REVIEW-pr56-respin-159-76.md` (SH-Review, clean; the offline-pages throttle is Android-gated).
+
+## Hidden-tab WebAuthn with DevTools virtual authenticators
+
+Nothing removed. `content/browser/webauth/authenticator_common_impl.cc` keeps the
+active-frame check, then accepts focus when `AuthenticatorEnvironment` has a
+virtual authenticator environment for the requesting frame tree. DevTools
+`WebAuthn.enable` creates that environment; it replaces real authenticator
+discovery. Frames without it still use the unchanged embedder visibility check.
+The environment lookup follows ancestor frames, as virtual authenticator discovery
+already does, and cannot find an environment attached to another tab.
+
+Chromium browser-test targets and the WebAuthn browser-test files are pruned in
+this fork. Verify with session CDP on a separate test browser: hidden-tab
+registration, export and restore the throwaway credential into a new virtual
+authenticator, then sign in; also check rejection without `WebAuthn.enable`,
+from a different tab, and after `WebAuthn.disable`. No extension policy changes.
