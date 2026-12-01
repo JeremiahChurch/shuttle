@@ -271,3 +271,33 @@ requirement visible. The browser does not silently reload pages.
 An extension cannot prevent another extension's scripts from loading. A broker
 such as vaultwire calls these browser tools before opening or navigating its
 agent tab, then uses the agent's session endpoint for authentication.
+
+## HTTP Basic and Digest authentication
+
+Agent tabs do not show Chromium's native HTTP authentication dialog. An
+unhandled challenge is cancelled and the server's HTTP failure remains visible.
+This applies to both initial navigation and later requests after a web session
+times out. Ordinary user tabs keep Chromium's normal native login behavior.
+
+A trusted credential broker can attach to a tab through its agent session CDP
+endpoint and use `Fetch.enable` with `handleAuthRequests: true`. The session
+filter accepts the Fetch domain and restricts target attachment to that session's
+tabs. Resume `Fetch.requestPaused` with `Fetch.continueRequest`. On
+`Fetch.authRequired`, validate the actual challenged request, challenger origin,
+scheme, realm and server/proxy source before using `Fetch.continueWithAuth`.
+Cancel refused challenges with `CancelAuth`, never `Default`. Do not put
+credentials in MCP responses, page scripts, URLs, headers or protocol traces.
+
+Keep the handler connected while using the tab so a later 401 is covered. With
+no handler the browser cancels immediately; it does not keep a pending challenge
+queue. To recover, attach a handler and retry the failed navigation or action.
+A handler armed only before the first navigation cannot service a later request
+after it disconnects. HTTP credential caching can also satisfy requests without
+a new challenge and is scoped to the agent's storage partition.
+
+The native fallback is guarded in `HttpAuthCoordinator::Flow::ShowDialog` and
+in both navigation paths of `LoginTabHelper`. CDP interception precedes this
+fallback, so brokers can still provide credentials. An existing helper must not
+replace the HTTP failure with a blank prompt page or recreate native UI after
+cancellation. Source-only changes need a rebuilt browser before this behavior
+can be relied on; an older binary can still reopen a cancelled native prompt.
