@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/login/login_tab_helper.h"
 
 #include "base/feature_list.h"
+#include "chrome/browser/shuttle/agent_partition.h"
 #include "chrome/browser/ui/login/login_handler.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -56,6 +57,13 @@ void LoginTabHelper::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   if (!navigation_handle->IsInPrimaryMainFrame() ||
       navigation_handle->IsSameDocument()) {
+    return;
+  }
+
+  // Shuttle: an existing helper can survive a tab being handed to an agent.
+  // Never recreate native auth UI for that tab, including after Fetch cancels
+  // an auth challenge.
+  if (shuttle::IsAgentWebContents(web_contents())) {
     return;
   }
 
@@ -150,6 +158,12 @@ bool LoginTabHelper::IsShowingPrompt() const {
 content::NavigationThrottle::ThrottleCheckResult
 LoginTabHelper::WillProcessMainFrameUnauthorizedResponse(
     content::NavigationHandle* navigation_handle) {
+  // Shuttle: keep the server's HTTP failure body instead of replacing it with
+  // a blank page for a native prompt that agent tabs do not show.
+  if (shuttle::IsAgentWebContents(web_contents())) {
+    return content::NavigationThrottle::PROCEED;
+  }
+
   // If the user has just cancelled the auth prompt for this navigation, then
   // the page is being refreshed to retrieve the 401 body from the server, so
   // allow the refresh to proceed. The entry to compare against is the pending

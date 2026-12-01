@@ -7,6 +7,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/preloading/prefetch/no_state_prefetch/chrome_no_state_prefetch_contents_delegate.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/shuttle/agent_partition.h"
 #include "chrome/browser/ui/login/login_handler.h"
 #include "chrome/browser/ui/login/login_tab_helper.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_contents.h"
@@ -155,7 +156,12 @@ void HttpAuthCoordinator::Flow::ShowDialog() {
   // Requests that must not prompt for login never show a dialog, nor create a
   // LoginTabHelper (which would prompt once the navigation commits). Only
   // non-UI sources may provide credentials for them, and none did.
-  if (do_not_prompt_for_login_) {
+  // Shuttle: native auth dialogs swallow CDP input and cannot be answered by
+  // Page.handleJavaScriptDialog. Agent tabs receive the HTTP failure instead.
+  // CDP Fetch auth handling runs before this fallback, so it can still supply
+  // credentials without a native prompt.
+  if (do_not_prompt_for_login_ ||
+      shuttle::IsAgentWebContents(web_contents_.get())) {
     std::move(callback_).Run(std::nullopt);
     return;
   }

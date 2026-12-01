@@ -33,6 +33,7 @@ source_set("impl") {
     ":login",
     "//chrome/browser/enterprise",
     "//chrome/browser/preloading/prefetch/no_state_prefetch",
+    "//chrome/browser/shuttle:agent_partition",
     "//chrome/browser/tab_contents",
     "//components/no_state_prefetch/browser",
     "//components/strings:components_strings",
