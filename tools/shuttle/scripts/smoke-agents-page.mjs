@@ -9,6 +9,7 @@ import {args, browserWs, cdp, check, cleanup, finish, mcp, sleep, gone } from '.
 
 const shotDir = args[0];
 const P = 'smoke-agents-';
+const onePassword = 'aeblfdkhhhdcdjpifhhbdiojplfjncoa';
 const site = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html'); r.end(`<title>${q.url}</title>${q.url}`); });
 await new Promise(r => site.listen(0, '127.0.0.1', r));
 const local = path => `http://127.0.0.1:${site.address().port}${path}`;
@@ -27,7 +28,8 @@ const {send, events} = b;
 
 // Seed.
 await mcp('create-agent', {id: P + 'alice', name: 'Alice', color: 'cyan'});
-await mcp('create-agent', {id: P + 'steve', name: 'Steve', color: 'orange'});
+const steve = await mcp('create-agent', {id: P + 'steve', name: 'Steve', color: 'orange'});
+check('MCP agents keep 1Password off by default', steve.extensions[onePassword] === false);
 const seeded = await mcp('open-session', {agent: P + 'alice'});
 await mcp('allocate-tab', {sessionId: seeded.sessionId, url: local('/one')});
 await mcp('allocate-tab', {sessionId: seeded.sessionId, url: local('/two')});
@@ -74,6 +76,17 @@ await ev(`qa('#editDialog .swatch')[4].click(); await wait(100); q('#editSave').
 await sleep(800);
 let a = (await mcp('list-agents')).agents.find(x => x.id === P + 'bot');
 check('create via dialog', a && a.name === 'Smoke Agents Bot' && a.color === 'green', JSON.stringify(a));
+check('user-created agents enable 1Password', a.extensions[onePassword] === true);
+
+// A manual opt-out survives saving and reopening the editor.
+await ev(`q('.agent[data-agent=${P}bot] .more').click(); await wait(200); q('#menuEdit').click(); await wait(300);
+  q('#onePasswordToggle').click(); await wait(100); q('#editSave').click();`);
+await sleep(800);
+a = (await mcp('list-agents')).agents.find(x => x.id === P + 'bot');
+check('1Password opt-out saved', a.extensions[onePassword] === false);
+const optedOut = await ev(`q('.agent[data-agent=${P}bot] .more').click(); await wait(200); q('#menuEdit').click(); await wait(300);
+  const off = !q('#onePasswordToggle').checked; q('#editDialog').cancel(); return off;`);
+check('editing preserves 1Password opt-out', optedOut === true);
 
 // Invalid id: the error shows on the id field, the dialog stays open.
 const invalid = await ev(`q('#create').click(); await wait(300); type(q('#idInput'), 'Bad Id'); await wait(100);

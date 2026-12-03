@@ -47,3 +47,9 @@ Popup and app windows identify their agent with a read-only location bar chip
 and native window title. The label follows the cookie partition and uses the
 tab group's color. `scripts/check-popup-agent-label.mjs` checks the behavior on
 a dedicated X11 display with a disposable browser and neutral local pages.
+
+Agents created by a person on `chrome://agents` start with 1Password enabled.
+The creation dialog exposes the switch and explains its vault access. Turning it
+off also hides 1Password passkeys from sites. MCP-created agents still default
+to off; existing agent settings are preserved. `smoke-agents-page.mjs` checks
+manual creation, explicit opt-out, editing, and the MCP default.
