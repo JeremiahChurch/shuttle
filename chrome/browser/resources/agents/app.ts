@@ -502,7 +502,9 @@ export class AgentsAppElement extends CrLitElement {
       color,
       avatar: '',
       persistSessionCookies: true,
-      onePassword: false,
+      // A person creating an agent can use saved passkeys immediately.
+      // MCP creation keeps its restricted default.
+      onePassword: true,
       throwaway: false,
       keep: false,
     });

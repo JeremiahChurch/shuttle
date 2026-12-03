@@ -45,3 +45,15 @@ Own code lives in `chrome/browser/shuttle/` (MCP server, sessions, agents, page 
 | 67 | Agent tabs moved into popup or app windows keep their storage and session; normal-window ungrouping still takes them back | (pending) | 0: own code in session_manager.cc | check-popup-cookies | TOOLING, REMOVAL-LOG |
 | 68 | Popup and app windows show the actual agent partition name and color in browser chrome and the agent name in the native title | (pending) | 4: location_bar_view.{h,cc}, window_feature_controller.cc, window_metadata_controller.cc | check-popup-agent-label (Linux/X11) | TOOLING, REMOVAL-LOG |
 | 70 | Update check (notify only): daily `latest.json` check, banner on `chrome://agents`, About row + on/off toggle, Download link; off in headless, with `--shuttle-disable-update-check` and without the release `shuttle-version` file | (pending) | 5: about_page.{ts,html.ts}, about_page_browser_proxy.ts, settings_ui.cc, settings BUILD.gn | manual (browser pass, REMOVAL-LOG) | REMOVAL-LOG, TOOLING, README |
+
+
+Popup and app windows identify their agent with a read-only location bar chip
+and native window title. The label follows the cookie partition and uses the
+tab group's color. `scripts/check-popup-agent-label.mjs` checks the behavior on
+a dedicated X11 display with a disposable browser and neutral local pages.
+
+Agents created by a person on `chrome://agents` start with 1Password enabled.
+The creation dialog exposes the switch and explains its vault access. Turning it
+off also hides 1Password passkeys from sites. MCP-created agents still default
+to off; existing agent settings are preserved. `smoke-agents-page.mjs` checks
+manual creation, explicit opt-out, editing, and the MCP default.

@@ -227,9 +227,10 @@ ${this.loaded_ && this.agents_.length ? html`
     </div>
     <div class="toggle-row">
       <div class="text">
-        <div id="onePasswordLabel">Allow 1Password in this agent's tabs</div>
-        <div class="secondary">The unlocked extension can use every vault
-            available to it. Reload open tabs after changing this.</div>
+        <div id="onePasswordLabel">Use 1Password for passwords and passkeys</div>
+        <div class="secondary">When off, sites cannot see passkeys saved in 1Password.
+            When on, the unlocked extension can use every vault available to it.
+            Reload open tabs after changing this.</div>
       </div>
       <cr-toggle id="onePasswordToggle" aria-labelledby="onePasswordLabel"
           ?checked="${this.edit_?.onePassword ?? false}"
