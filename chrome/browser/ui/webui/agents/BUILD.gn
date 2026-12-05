@@ -15,6 +15,8 @@ source_set("agents") {
   public_deps = [ "//content/public/browser" ]
   deps = [
     "//base",
+    "//chrome/browser/autocomplete",
+    "//chrome/browser/autocomplete:impl",
     "//chrome/browser/shuttle",
     "//chrome/browser/shuttle:impl",
     "//chrome/browser/profiles:profile",
@@ -23,6 +25,7 @@ source_set("agents") {
     "//chrome/browser/ui/dialogs:browser_dialogs",
     "//chrome/browser/ui/webui:theme_source",
     "//chrome/common",
+    "//components/omnibox/browser",
     "//services/network/public/mojom",
     "//ui/base",
     "//ui/gfx",

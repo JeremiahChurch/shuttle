@@ -16,10 +16,14 @@
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/values.h"
+#include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
+#include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
+#include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/shuttle/agent_usage.h"
 #include "chrome/browser/shuttle/mcp_tools.h"
@@ -31,6 +35,9 @@
 #include "chrome/common/chrome_paths.h"
 #include "chrome/grit/agents_resources.h"
 #include "chrome/grit/agents_resources_map.h"
+#include "components/omnibox/browser/autocomplete_classifier.h"
+#include "components/omnibox/browser/autocomplete_controller.h"
+#include "components/omnibox/browser/autocomplete_match.h"
 #include "content/public/browser/favicon_status.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -75,15 +82,28 @@ std::string ReadMcpUrl() {
   return "http://127.0.0.1:" + base::NumberToString(port) + "/mcp";
 }
 
-class AgentsHandler : public content::WebUIMessageHandler {
+class AgentsHandler : public content::WebUIMessageHandler,
+                      public AutocompleteController::Observer {
  public:
   AgentsHandler() = default;
   AgentsHandler(const AgentsHandler&) = delete;
   AgentsHandler& operator=(const AgentsHandler&) = delete;
-  ~AgentsHandler() override = default;
+  ~AgentsHandler() override {
+    if (autocomplete_) {
+      autocomplete_->RemoveObserver(this);
+    }
+  }
 
   // content::WebUIMessageHandler:
   void RegisterMessages() override {
+    web_ui()->RegisterMessageCallback(
+        "queryAgentAutocomplete",
+        base::BindRepeating(&AgentsHandler::HandleQueryAutocomplete,
+                            base::Unretained(this)));
+    web_ui()->RegisterMessageCallback(
+        "stopAgentAutocomplete",
+        base::BindRepeating(&AgentsHandler::HandleStopAutocomplete,
+                            base::Unretained(this)));
     web_ui()->RegisterMessageCallback(
         "callTool", base::BindRepeating(&AgentsHandler::HandleCallTool,
                                         base::Unretained(this)));
@@ -182,12 +202,13 @@ class AgentsHandler : public content::WebUIMessageHandler {
     }
     GURL gurl;
     if (url && !url->empty()) {
-      gurl = GURL(*url);
-      if (!gurl.is_valid()) {
-        gurl = GURL("https://" + *url);
-      }
+      AutocompleteMatch match;
+      AutocompleteClassifierFactory::GetForProfile(Profile::FromWebUI(web_ui()))
+          ->Classify(base::UTF8ToUTF16(*url), false, false,
+                     metrics::OmniboxEventProto::OTHER, &match, nullptr);
+      gurl = match.destination_url;
       if (!gurl.is_valid() || !gurl.SchemeIsHTTPOrHTTPS()) {
-        Reject(callback_id, "Enter an http(s) URL");
+        Reject(callback_id, "Enter an http(s) URL or search");
         return;
       }
     }
@@ -197,6 +218,71 @@ class AgentsHandler : public content::WebUIMessageHandler {
       return;
     }
     ResolveJavascriptCallback(callback_id, base::Value());
+  }
+
+  // Same providers, ranking, history, and search preferences as the address bar.
+  // Only the user WebUI can request these results; they are not an MCP tool.
+  void HandleQueryAutocomplete(const base::ListValue& args) {
+    AllowJavascript();
+    if (args.size() != 2 || !args[0].is_int() || !args[1].is_string()) {
+      return;
+    }
+    StopAutocomplete();
+    const std::string& text = args[1].GetString();
+    if (args[0].GetInt() < 0 || text.empty() || text.size() > 2048) {
+      return;
+    }
+    if (!autocomplete_) {
+      autocomplete_ = std::make_unique<AutocompleteController>(
+          std::make_unique<ChromeAutocompleteProviderClient>(
+              Profile::FromWebUI(web_ui())),
+          AutocompleteControllerConfig{
+              .provider_types = AutocompleteClassifier::DefaultOmniboxProviders(),
+              .show_iph_matches = false});
+      autocomplete_->AddObserver(this);
+    }
+    autocomplete_request_ = args[0].GetInt();
+    AutocompleteInput input(base::UTF8ToUTF16(text),
+                            metrics::OmniboxEventProto::OTHER,
+                            ChromeAutocompleteSchemeClassifier(
+                                Profile::FromWebUI(web_ui())));
+    input.set_prevent_inline_autocomplete(true);
+    autocomplete_->Start(input);
+  }
+
+  void HandleStopAutocomplete(const base::ListValue& args) {
+    StopAutocomplete();
+  }
+
+  void StopAutocomplete() {
+    autocomplete_request_ = -1;
+    if (autocomplete_) {
+      autocomplete_->Stop(AutocompleteStopReason::kClobbered);
+    }
+  }
+
+  void OnResultChanged(AutocompleteController* controller,
+                       bool default_match_changed) override {
+    if (!IsJavascriptAllowed() || autocomplete_request_ < 0) {
+      return;
+    }
+    base::ListValue matches;
+    for (const auto& match : controller->result()) {
+      // Opening a suggestion always creates a tab in the chosen agent. Never
+      // invoke switch-to-tab actions, extension actions, or privileged URLs.
+      if (!match.destination_url.is_valid() ||
+          !match.destination_url.SchemeIsHTTPOrHTTPS()) {
+        continue;
+      }
+      matches.Append(base::DictValue()
+                         .Set("url", match.destination_url.spec())
+                         .Set("contents", base::UTF16ToUTF8(match.contents))
+                         .Set("description", base::UTF16ToUTF8(match.description)));
+      if (matches.size() == 8) {
+        break;
+      }
+    }
+    FireWebUIListener("agent-autocomplete-result", autocomplete_request_, matches);
   }
 
   // [callbackId]: resolves with the MCP endpoint URL ('' if unknown).
@@ -260,7 +346,10 @@ class AgentsHandler : public content::WebUIMessageHandler {
   }
 
   // content::WebUIMessageHandler:
-  void OnJavascriptDisallowed() override { StopMeasuring(); }
+  void OnJavascriptDisallowed() override {
+    StopMeasuring();
+    StopAutocomplete();
+  }
 
   // [callbackId, targetId]: brings an agent's tab to the front.
   void HandleShowTab(const base::ListValue& args) {
@@ -309,6 +398,8 @@ class AgentsHandler : public content::WebUIMessageHandler {
 
   std::unique_ptr<AgentUsageService::Subscription> usage_subscription_;
   base::OneShotTimer usage_timeout_;
+  std::unique_ptr<AutocompleteController> autocomplete_;
+  int autocomplete_request_ = -1;
   base::WeakPtrFactory<AgentsHandler> weak_factory_{this};
 };
 

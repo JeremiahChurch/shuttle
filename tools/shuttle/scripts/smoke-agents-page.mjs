@@ -43,7 +43,7 @@ await send('Runtime.enable', {}, s);
 await send('Emulation.setDeviceMetricsOverride', {width: 1100, height: 760, deviceScaleFactor: 1, mobile: false}, s);
 const PRELUDE = `const R = document.querySelector('agents-app').shadowRoot;
   const q = x => R.querySelector(x); const qa = x => [...R.querySelectorAll(x)];
-  const type = (crInput, v) => { const i = crInput.inputElement; i.value = v;
+  const type = (crInput, v) => { const i = crInput.inputElement || crInput; i.value = v;
     i.dispatchEvent(new Event('input', {bubbles: true, composed: true})); };
   const wait = ms => new Promise(r => setTimeout(r, ms));`;
 const ev = async expr => {
@@ -114,16 +114,22 @@ const imgOk = await ev(`await wait(300); const img = q('.agent[data-agent=${P}st
   return img ? img.complete && img.naturalWidth > 0 : 'no img';`);
 check('avatar image renders (CSP)', imgOk === true, String(imgOk));
 
-// Open a tab as Steve (no session yet).
-await ev(`q('.agent[data-agent=${P}steve] .open-tab').click(); await wait(300); type(q('#urlInput'), '${local('/steve')}');
-  await wait(100); q('#openConfirm').click();`);
+// Suggestions and keyboard selection open a tab in Steve's storage.
+await ev(`q('.agent[data-agent=${P}steve] .open-tab').click(); await wait(300);
+  type(q('#urlInput'), '${local('/steve')}');`);
+await sleep(1000);
+check('address suggestions shown', await ev(`return qa('.address-suggestion').length > 0;`) === true);
+const selected = await ev(`q('#urlInput').dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true}));
+  await wait(100); return q('.address-suggestion[aria-selected=true]')?.textContent.includes('/steve');`);
+check('arrow selects address suggestion', selected === true);
+await ev(`q('#urlInput').dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));`);
 await sleep(1500);
 const ss = (await mcp('list-sessions')).sessions.filter(x => x.agent === P + 'steve');
 check('open tab as agent', ss.length === 1 && ss[0].tabs.length === 1 && ss[0].tabs[0].url.includes('/steve'),
       JSON.stringify(ss.map(x => x.tabs.map(t => t.url))));
 const bad = await ev(`q('.agent[data-agent=${P}steve] .open-tab').click(); await wait(300);
   type(q('#urlInput'), 'file:///etc/passwd'); await wait(100); q('#openConfirm').click(); await wait(500);
-  const e = q('#urlInput').invalid ? q('#urlInput').errorMessage : ''; q('#openDialog').cancel(); return e;`);
+  const e = q('#openError').textContent; q('#openDialog').cancel(); return e;`);
 check('non-http URL rejected', /http/.test(bad), bad);
 
 // Show tab: clicking one of Alice's tabs brings it to the front.

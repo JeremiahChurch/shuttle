@@ -545,3 +545,54 @@ cr-dialog [slot=body] {
   margin: 0;
   padding-inline-start: 20px;
 }
+
+.tab-address {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#urlInput {
+  background: var(--cr-input-background-color);
+  border: 1px solid var(--cr-separator-color);
+  border-radius: 4px;
+  color: var(--cr-primary-text-color);
+  font: inherit;
+  padding: 10px;
+}
+
+#urlInput:focus-visible {
+  outline: 2px solid var(--cr-focus-outline-color);
+}
+
+#agent-suggestions {
+  border: 1px solid var(--cr-separator-color);
+  border-radius: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.address-suggestion {
+  background: transparent;
+  border: none;
+  color: var(--cr-primary-text-color);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  padding: 8px 12px;
+  text-align: start;
+  width: 100%;
+}
+
+.address-suggestion span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.address-suggestion:hover,
+.address-suggestion[aria-selected=true] {
+  background: var(--cr-hover-background-color);
+}

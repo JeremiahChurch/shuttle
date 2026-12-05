@@ -67,8 +67,13 @@ export interface AgentIdentity {
   keep?: boolean;
 }
 
-// The page runs the same MCP tools agents use (list-agents, create-agent,
-// ...), plus two user-only actions.
+export interface AutocompleteSuggestion {
+  url: string;
+  contents: string;
+  description: string;
+}
+
+// The page runs MCP tools plus user-only tab and autocomplete actions.
 export interface BrowserProxy {
   listAgents(): Promise<{agents: Agent[]}>;
   listSessions(): Promise<{sessions: Session[]}>;
@@ -81,6 +86,8 @@ export interface BrowserProxy {
       Promise<{agents: IdleAgent[], deleted: number, skipped?: string[]}>;
   closeSession(sessionId: string): Promise<void>;
   openTab(agentId: string, url: string): Promise<void>;
+  queryAutocomplete(requestId: number, text: string): void;
+  stopAutocomplete(): void;
   showTab(targetId: string): Promise<void>;
   // This browser's MCP endpoint ('' if unknown).
   getMcpUrl(): Promise<string>;
@@ -133,6 +140,14 @@ export class BrowserProxyImpl implements BrowserProxy {
 
   openTab(agentId: string, url: string): Promise<void> {
     return sendWithPromise('openTab', agentId, url);
+  }
+
+  queryAutocomplete(requestId: number, text: string) {
+    chrome.send('queryAgentAutocomplete', [requestId, text]);
+  }
+
+  stopAutocomplete() {
+    chrome.send('stopAgentAutocomplete');
   }
 
   showTab(targetId: string): Promise<void> {
