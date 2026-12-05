@@ -838,7 +838,7 @@ export class AgentsAppElement extends CrLitElement {
     this.suggestionIndex_ = -1;
   }
 
-  protected onUrlValueChanged_(e: Event) {
+  protected onUrlInput_(e: Event) {
     this.openUrl_ = (e.target as HTMLInputElement).value;
     this.openError_ = '';
     this.clearAutocomplete_();
@@ -869,7 +869,7 @@ export class AgentsAppElement extends CrLitElement {
           (this.suggestionIndex_ < 0 ? count - 1 :
                                      (this.suggestionIndex_ + count - 1) % count);
       this.updateComplete.then(() => {
-        this.shadowRoot!.querySelector(
+        this.shadowRoot.querySelector(
             `#agent-suggestion-${this.suggestionIndex_}`)
             ?.scrollIntoView({block: 'nearest'});
       });
@@ -882,6 +882,10 @@ export class AgentsAppElement extends CrLitElement {
       e.stopPropagation();
       this.onOpenConfirmClick_();
     }
+  }
+
+  protected onSuggestionMousedown_(e: Event) {
+    e.preventDefault();
   }
 
   protected onSuggestionClick_(e: Event) {

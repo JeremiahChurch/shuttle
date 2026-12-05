@@ -303,7 +303,7 @@ ${this.loaded_ && this.agents_.length ? html`
               `agent-suggestion-${this.suggestionIndex_}` : nothing}"
           aria-invalid="${!!this.openError_}" aria-describedby="openError"
           ?disabled="${this.opening_}"
-          @input="${this.onUrlValueChanged_}"
+          @input="${this.onUrlInput_}"
           @keydown="${this.onOpenKeydown_}">
       <div id="agent-suggestions" role="listbox" aria-label="Suggestions"
           ?hidden="${!this.suggestions_.length}">
@@ -311,7 +311,7 @@ ${this.loaded_ && this.agents_.length ? html`
           <button class="address-suggestion" role="option" tabindex="-1"
               id="agent-suggestion-${index}" data-index="${index}"
               aria-selected="${index === this.suggestionIndex_}"
-              @mousedown="${(e: Event) => e.preventDefault()}"
+              @mousedown="${this.onSuggestionMousedown_}"
               @click="${this.onSuggestionClick_}">
             <span>${match.contents || match.url}</span>
             <span class="secondary">${match.description || match.url}</span>
