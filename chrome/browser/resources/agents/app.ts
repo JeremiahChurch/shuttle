@@ -15,11 +15,13 @@ import 'chrome://resources/cr_elements/icons.html.js';
 
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
+import type {WebUiListener} from 'chrome://resources/js/cr.js';
+import {addWebUiListener, removeWebUiListener} from 'chrome://resources/js/cr.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
-import type {Agent, AgentIdentity, BrowserProxy, IdleAgent, Session, UpdateStatus, UsageSnapshot} from './browser_proxy.js';
+import type {Agent, AgentIdentity, AutocompleteSuggestion, BrowserProxy, IdleAgent, Session, UpdateStatus, UsageSnapshot} from './browser_proxy.js';
 import {AGENT_COLORS, BrowserProxyImpl} from './browser_proxy.js';
 
 // Avatar images from files: edge length in px, and the browser's size limit.
@@ -63,6 +65,7 @@ export interface AgentsAppElement {
     menu: CrActionMenuElement,
     toolbarMenu: CrActionMenuElement,
     openDialog: CrDialogElement,
+    urlInput: HTMLInputElement,
     cleanupDialog: CrDialogElement,
     helpDialog: CrDialogElement,
   };
@@ -93,6 +96,9 @@ export class AgentsAppElement extends CrLitElement {
       openAgent_: {type: Object},
       openUrl_: {type: String},
       openError_: {type: String},
+      suggestions_: {type: Array},
+      suggestionIndex_: {type: Number},
+      opening_: {type: Boolean},
       deleteAgent_: {type: Object},
       sort_: {type: String},
       usage_: {type: Object},
@@ -119,6 +125,12 @@ export class AgentsAppElement extends CrLitElement {
   protected accessor openAgent_: Agent|null = null;
   protected accessor openUrl_: string = '';
   protected accessor openError_: string = '';
+  protected accessor suggestions_: AutocompleteSuggestion[] = [];
+  protected accessor suggestionIndex_: number = -1;
+  protected accessor opening_: boolean = false;
+  private openRequest_: number = 0;
+  private autocompleteTimer_: number|null = null;
+  private autocompleteListener_: WebUiListener|null = null;
   protected accessor deleteAgent_: Agent|null = null;
   // 'name', 'recent' (most recently active first), 'memory' or 'cpu' (most
   // first).
@@ -152,6 +164,15 @@ export class AgentsAppElement extends CrLitElement {
 
   override connectedCallback() {
     super.connectedCallback();
+    this.autocompleteListener_ = addWebUiListener(
+        'agent-autocomplete-result',
+        (request: number, matches: AutocompleteSuggestion[]) => {
+          if (request === this.openRequest_ && this.openAgent_ &&
+              this.$.openDialog.open && !this.opening_) {
+            this.suggestions_ = matches;
+            this.suggestionIndex_ = -1;
+          }
+        });
     document.addEventListener('visibilitychange', this.onVisibilityChange_);
     this.refresh_();
     this.browserProxy_.getMcpUrl().then(url => {
@@ -163,6 +184,11 @@ export class AgentsAppElement extends CrLitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.clearAutocomplete_();
+    if (this.autocompleteListener_) {
+      removeWebUiListener(this.autocompleteListener_);
+      this.autocompleteListener_ = null;
+    }
     document.removeEventListener('visibilitychange', this.onVisibilityChange_);
     this.stop_();
   }
@@ -820,15 +846,75 @@ export class AgentsAppElement extends CrLitElement {
     if (!this.openAgent_) {
       return;
     }
+    this.clearAutocomplete_();
     this.openUrl_ = '';
     this.openError_ = '';
+    this.opening_ = false;
     await this.updateComplete;
     this.$.openDialog.showModal();
   }
 
-  protected onUrlValueChanged_(e: CustomEvent<{value: string}>) {
-    this.openUrl_ = e.detail.value;
+  private clearAutocomplete_() {
+    ++this.openRequest_;
+    if (this.autocompleteTimer_ !== null) {
+      clearTimeout(this.autocompleteTimer_);
+      this.autocompleteTimer_ = null;
+    }
+    this.browserProxy_.stopAutocomplete();
+    this.suggestions_ = [];
+    this.suggestionIndex_ = -1;
+  }
+
+  protected onUrlValueChanged_(e: Event) {
+    this.openUrl_ = (e.target as HTMLInputElement).value;
     this.openError_ = '';
+    this.clearAutocomplete_();
+    if (!this.openUrl_.trim()) {
+      return;
+    }
+    this.autocompleteTimer_ = setTimeout(() => {
+      this.autocompleteTimer_ = null;
+      this.browserProxy_.queryAutocomplete(this.openRequest_, this.openUrl_);
+    }, 100);
+  }
+
+  protected onOpenKeydown_(e: KeyboardEvent) {
+    if (e.isComposing) {
+      return;
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!this.suggestions_.length) {
+        return;
+      }
+      e.preventDefault();
+      // Keep the rows stable while the user chooses one with the keyboard.
+      ++this.openRequest_;
+      this.browserProxy_.stopAutocomplete();
+      const count = this.suggestions_.length;
+      this.suggestionIndex_ = e.key === 'ArrowDown' ?
+          (this.suggestionIndex_ + 1) % count :
+          (this.suggestionIndex_ < 0 ? count - 1 :
+                                     (this.suggestionIndex_ + count - 1) % count);
+      this.updateComplete.then(() => {
+        this.shadowRoot!.querySelector(
+            `#agent-suggestion-${this.suggestionIndex_}`)
+            ?.scrollIntoView({block: 'nearest'});
+      });
+    } else if (e.key === 'Escape' && this.suggestions_.length) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.clearAutocomplete_();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.onOpenConfirmClick_();
+    }
+  }
+
+  protected onSuggestionClick_(e: Event) {
+    this.suggestionIndex_ = Number(
+        (e.currentTarget as HTMLElement).dataset['index']);
+    this.onOpenConfirmClick_();
   }
 
   protected onOpenCancelClick_() {
@@ -839,21 +925,34 @@ export class AgentsAppElement extends CrLitElement {
     // A late 'close' must not clear state of a dialog that was reopened.
     if (!this.$.openDialog.open) {
       this.openAgent_ = null;
+      this.clearAutocomplete_();
     }
   }
 
   protected async onOpenConfirmClick_() {
-    if (!this.openAgent_) {
+    const agent = this.openAgent_;
+    if (!agent || this.opening_) {
       return;
     }
+    const destination = this.suggestions_[this.suggestionIndex_]?.url ||
+        this.openUrl_.trim();
+    this.opening_ = true;
+    this.clearAutocomplete_();
     try {
-      await this.browserProxy_.openTab(
-          this.openAgent_.id, this.openUrl_.trim());
+      await this.browserProxy_.openTab(agent.id, destination);
     } catch (err) {
-      this.openError_ = String(err);
+      if (this.openAgent_ === agent) {
+        this.openError_ = String(err);
+      }
       return;
+    } finally {
+      if (this.openAgent_ === agent) {
+        this.opening_ = false;
+      }
     }
-    this.$.openDialog.close();
+    if (this.openAgent_ === agent) {
+      this.$.openDialog.close();
+    }
     await this.refresh_();
   }
 

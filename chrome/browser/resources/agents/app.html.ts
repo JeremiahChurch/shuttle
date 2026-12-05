@@ -305,17 +305,40 @@ ${this.loaded_ && this.agents_.length ? html`
   <div slot="body">
     <div class="dialog-text">The tab uses this agent's cookies and logins,
         for example to sign in for it, and sits with its other tabs.</div>
-    <cr-input id="urlInput" label="URL (optional)" .value="${this.openUrl_}"
-        placeholder="https://example.com" spellcheck="false"
-        ?invalid="${!!this.openError_}" error-message="${this.openError_}"
-        @value-changed="${this.onUrlValueChanged_}" autofocus>
-    </cr-input>
+    <div class="tab-address">
+      <label class="field-label" for="urlInput">Search or enter address</label>
+      <input id="urlInput" type="text" .value="${this.openUrl_}"
+          placeholder="Search or enter address" spellcheck="false"
+          maxlength="2048" autocomplete="off" autofocus role="combobox"
+          aria-autocomplete="list" aria-controls="agent-suggestions"
+          aria-expanded="${this.suggestions_.length > 0}"
+          aria-activedescendant="${this.suggestionIndex_ >= 0 ?
+              `agent-suggestion-${this.suggestionIndex_}` : nothing}"
+          aria-invalid="${!!this.openError_}" aria-describedby="openError"
+          ?disabled="${this.opening_}"
+          @input="${this.onUrlValueChanged_}"
+          @keydown="${this.onOpenKeydown_}">
+      <div id="agent-suggestions" role="listbox" aria-label="Suggestions"
+          ?hidden="${!this.suggestions_.length}">
+        ${this.suggestions_.map((match, index) => html`
+          <button class="address-suggestion" role="option" tabindex="-1"
+              id="agent-suggestion-${index}" data-index="${index}"
+              aria-selected="${index === this.suggestionIndex_}"
+              @mousedown="${(e: Event) => e.preventDefault()}"
+              @click="${this.onSuggestionClick_}">
+            <span>${match.contents || match.url}</span>
+            <span class="secondary">${match.description || match.url}</span>
+          </button>`)}
+      </div>
+      <div id="openError" class="error" role="alert">${this.openError_}</div>
+    </div>
   </div>
   <div slot="button-container">
     <cr-button class="cancel-button" @click="${this.onOpenCancelClick_}">
       Cancel
     </cr-button>
     <cr-button class="action-button" id="openConfirm"
+        ?disabled="${this.opening_}"
         @click="${this.onOpenConfirmClick_}">
       Open
     </cr-button>
