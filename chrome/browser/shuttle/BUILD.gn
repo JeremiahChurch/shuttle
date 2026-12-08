@@ -68,6 +68,7 @@ source_set("impl") {
     "agent_browser_sidecar.cc",
     "agent_browser_sidecar.h",
     "agent_usage.cc",
+    "audio_policy.h",
     "avatar_cache.cc",
     "avatar_cache.h",
     "home_tab.cc",

@@ -61,6 +61,27 @@ export function getHtml(this: AgentsAppElement) {
         </cr-icon-button>
       </div>` : nothing}
 
+    <div id="audioSettings" class="list-item">
+      <div class="text two-line">
+        <div>Mute agents by default</div>
+        <div class="secondary">Applies to agent tabs. Your own tabs keep their sound settings.</div>
+      </div>
+      <cr-toggle id="defaultMutedToggle" aria-label="Mute agents by default"
+          ?disabled="${!this.loaded_}"
+          ?checked="${this.audio_.defaultMuted}"
+          @change="${this.onDefaultMutedChange_}"></cr-toggle>
+    </div>
+    <div class="list-item">
+      <div class="text two-line">
+        <div>Mute all agents</div>
+        <div class="secondary">Overrides every agent's sound choice while on.</div>
+      </div>
+      <cr-toggle id="muteAllAgentsToggle" aria-label="Mute all agents"
+          ?disabled="${!this.loaded_}"
+          ?checked="${this.audio_.muteAllAgents}"
+          @change="${this.onMuteAllAgentsChange_}"></cr-toggle>
+    </div>
+
     ${this.loaded_ && !this.agents_.length ? html`
       <div id="empty">
         <div class="empty-title">No agents yet</div>
@@ -86,6 +107,7 @@ export function getHtml(this: AgentsAppElement) {
                 </div>
                 <div class="text two-line">
                   <div class="name">${agent.name}
+                    <span class="chip">${agent.audioMuted ? 'Muted' : 'Sound on'}</span>
                     ${agent.throwaway ? html`
                       <span class="chip" title="${this.expiryText_(agent)}">
                         Temporary</span>` : nothing}
@@ -237,6 +259,17 @@ ${this.loaded_ && this.agents_.length ? html`
           @change="${this.onOnePasswordChange_}">
       </cr-toggle>
     </div>
+    <div class="toggle-row">
+      <label for="agentAudio">Sound</label>
+      <select id="agentAudio" class="md-select" @change="${this.onAudioChange_}">
+        <option value="default" ?selected="${this.edit_?.audio === 'default'}">
+          Default (${this.audio_.defaultMuted ? 'muted' : 'unmuted'})</option>
+        <option value="muted" ?selected="${this.edit_?.audio === 'muted'}">Muted</option>
+        <option value="unmuted" ?selected="${this.edit_?.audio === 'unmuted'}">Unmuted</option>
+      </select>
+    </div>
+    ${this.audio_.muteAllAgents ? html`
+      <div class="secondary">Mute all agents is on. Sound choices apply when it is off.</div>` : nothing}
     ${!this.edit_?.throwaway ? html`
     <div class="field-label">Avatar</div>
     <div class="avatar-row">

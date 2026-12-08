@@ -130,6 +130,9 @@ class SessionManager : public TabStripModelObserver {
   // Re-applies the agent's name and color to its tab group (and repaints it,
   // for the avatar).
   void RefreshGroups(const std::string& agent_id);
+  // Current and newly opened tabs, including popups not inserted into a strip.
+  void ApplyAudio(content::WebContents* contents);
+  void RefreshAudio();
 
   // Opens a background tab in the session's profile partition, leased to
   // the session, and starts loading `url` (about:blank if empty).
@@ -255,6 +258,7 @@ class SessionManager : public TabStripModelObserver {
   // Home tabs of the profile's windows; knows which windows agents opened.
   std::unique_ptr<HomeTabManager> home_tabs_;
   std::map<std::string, Session> sessions_;
+  std::vector<base::WeakPtr<content::WebContents>> leased_tabs_;
 
   // Closes sessions idle past their timeout; runs while a session has one.
   void CheckIdle();

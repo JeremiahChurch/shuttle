@@ -32,6 +32,7 @@
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/shuttle/agent_partition.h"
+#include "chrome/browser/shuttle/audio_policy.h"
 #include "chrome/browser/shuttle/pref_names.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
@@ -77,6 +78,13 @@ tab_groups::TabGroupColorId DefaultColor(const std::string& id) {
 
 void ApplyIdentity(base::DictValue& dict,
                    const ProfileRegistry::Identity& identity) {
+  if (identity.audio) {
+    if (*identity.audio == "default") {
+      dict.Remove("audio");
+    } else {
+      dict.Set("audio", *identity.audio);
+    }
+  }
   if (identity.extensions) {
     for (const auto& [id, enabled] : *identity.extensions) {
       dict.EnsureDict(kExtensions)->Set(id, enabled);
@@ -346,6 +354,7 @@ ProfileRegistry::~ProfileRegistry() = default;
 void ProfileRegistry::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterDictionaryPref(prefs::kProfiles);
+  registry->RegisterDictionaryPref(prefs::kAudioSettings);
   registry->RegisterListPref(prefs::kPendingDeletes);
 }
 
@@ -433,6 +442,37 @@ std::optional<tab_groups::TabGroupColorId> ProfileRegistry::ColorFromName(
   return std::nullopt;
 }
 
+bool ProfileRegistry::DefaultAudioMuted() const {
+  return profile_->GetPrefs()
+      ->GetDict(prefs::kAudioSettings)
+      .FindBool("defaultMuted")
+      .value_or(true);
+}
+
+bool ProfileRegistry::MuteAllAgents() const {
+  return profile_->GetPrefs()
+      ->GetDict(prefs::kAudioSettings)
+      .FindBool("muteAllAgents")
+      .value_or(false);
+}
+
+void ProfileRegistry::SetAudioSettings(std::optional<bool> default_muted,
+                                       std::optional<bool> mute_all_agents) {
+  ScopedDictPrefUpdate update(profile_->GetPrefs(), prefs::kAudioSettings);
+  if (default_muted) {
+    update->Set("defaultMuted", *default_muted);
+  }
+  if (mute_all_agents) {
+    update->Set("muteAllAgents", *mute_all_agents);
+  }
+}
+
+bool ProfileRegistry::AudioMuted(const std::string& id) const {
+  const auto entry = Get(id);
+  return ResolveAudioMuted(MuteAllAgents(), DefaultAudioMuted(),
+                           entry ? entry->audio : "default");
+}
+
 bool ProfileRegistry::Exists(const std::string& id) const {
   return throwaway_.contains(id) ||
          profile_->GetPrefs()->GetDict(prefs::kProfiles).contains(id);
@@ -475,6 +515,10 @@ std::optional<ProfileRegistry::Entry> ProfileRegistry::Get(
           base::ValueToTime(*last_active).value_or(base::Time());
     }
     entry.keep = dict->FindBool(kKeep).value_or(false);
+    if (const std::string* audio = dict->FindString("audio");
+        audio && IsValidAudioMode(*audio)) {
+      entry.audio = *audio;
+    }
     if (const base::DictValue* extensions = dict->FindDict(kExtensions)) {
       for (auto [extension, enabled] : *extensions) {
         if (enabled.is_bool()) {
@@ -548,6 +592,7 @@ std::string ProfileRegistry::CreateThrowaway(const Identity& identity) {
   throwaway.entry.created = base::Time::Now();
   throwaway.entry.persist_session_cookies = false;
   throwaway.entry.throwaway = true;
+  throwaway.entry.audio = identity.audio.value_or("default");
   throwaway.entry.extensions =
       identity.extensions.value_or(std::map<std::string, bool>());
   throwaway.entry.idle_timeout =
@@ -603,6 +648,9 @@ bool ProfileRegistry::Update(const std::string& id, const Identity& identity) {
   if (auto it = throwaway_.find(id); it != throwaway_.end()) {
     DCHECK(!identity.avatar && !identity.persist_session_cookies);
     Entry& entry = it->second.entry;
+    if (identity.audio) {
+      entry.audio = *identity.audio;
+    }
     if (identity.extensions) {
       for (const auto& [extension, enabled] : *identity.extensions) {
         entry.extensions[extension] = enabled;

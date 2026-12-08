@@ -223,3 +223,12 @@ requirement visible. The browser does not silently reload pages.
 An extension cannot prevent another extension's scripts from loading. A broker
 such as vaultwire calls these browser tools before opening or navigating its
 agent tab, then uses the agent's session endpoint for authentication.
+
+## Agent sound
+
+Agents start muted. `create-agent` and `update-agent` accept `audio` with values
+`default`, `muted`, or `unmuted`. `get-audio-settings` lists the agent defaults and
+overrides; `set-audio-settings` changes `defaultMuted` or `muteAllAgents` at runtime.
+[Agent sound](AGENT-AUDIO.md) explains the settings and tests: mute changes apply
+to every current and future tab of the agent, while ordinary user tabs retain
+their existing sound controls.

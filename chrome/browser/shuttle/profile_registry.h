@@ -74,6 +74,8 @@ class ProfileRegistry {
     // Persistent agents: never removed by delete-idle-agents or the bulk
     // cleanup on chrome://agents (for agents that hold a real login).
     bool keep = false;
+    // "default", "muted", or "unmuted". Throwaway overrides stay in memory.
+    std::string audio = "default";
     // Explicit per-extension overrides. 1Password is off unless granted;
     // other extensions retain their profile-wide behavior unless overridden.
     std::map<std::string, bool> extensions;
@@ -94,6 +96,7 @@ class ProfileRegistry {
     std::optional<base::TimeDelta> idle_timeout;
     // Persistent agents only.
     std::optional<bool> keep;
+    std::optional<std::string> audio;
     // Merge these overrides into the existing settings.
     std::optional<std::map<std::string, bool>> extensions;
   };
@@ -128,6 +131,12 @@ class ProfileRegistry {
   static std::string_view ColorName(tab_groups::TabGroupColorId color);
   static std::optional<tab_groups::TabGroupColorId> ColorFromName(
       std::string_view name);
+
+  bool DefaultAudioMuted() const;
+  bool MuteAllAgents() const;
+  void SetAudioSettings(std::optional<bool> default_muted,
+                        std::optional<bool> mute_all_agents);
+  bool AudioMuted(const std::string& id) const;
 
   bool Exists(const std::string& id) const;
   std::optional<Entry> Get(const std::string& id) const;

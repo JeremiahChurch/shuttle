@@ -9,13 +9,17 @@ namespace shuttle::prefs {
 
 // Dictionary of agent profiles: id -> {"created": <base::Time as value>,
 // optional "name", "color" (TabGroupColorId as int), "avatar" (URL),
-// kPersistSessionCookies}.
+// "audio" (muted/unmuted; missing inherits), kPersistSessionCookies}.
 inline constexpr char kProfiles[] = "shuttle.profiles";
 
 // Key in a kProfiles entry: false = the agent's session cookies end with the
 // browser (missing = true: persisted and restored like the main partition's
 // with "Continue where you left off").
 inline constexpr char kPersistSessionCookies[] = "persist_session_cookies";
+
+// Profile-local agent audio policy. Missing keys mean defaultMuted=true,
+// muteAllAgents=false. Ordinary user tabs are outside this policy.
+inline constexpr char kAudioSettings[] = "shuttle.audio";
 
 // List of deleted profile ids whose storage still has to be removed from
 // disk (the partition was loaded when the profile was deleted).

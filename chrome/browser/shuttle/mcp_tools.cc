@@ -29,6 +29,7 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/shuttle/agent_usage.h"
+#include "chrome/browser/shuttle/audio_policy.h"
 #include "chrome/browser/shuttle/network_access.h"
 #include "chrome/browser/shuttle/profile_registry.h"
 #include "chrome/browser/shuttle/session_manager.h"
@@ -84,6 +85,7 @@ base::DictValue DescribeTab(const ToolContext& context,
       .Set("targetId", target_id)
       .Set("url", contents->GetVisibleURL().spec())
       .Set("title", base::UTF16ToUTF8(contents->GetTitle()))
+      .Set("audioMuted", contents->IsAudioMuted())
       .Set("cdpUrl", PageWebSocketUrl(context, target_id));
 }
 
@@ -187,7 +189,9 @@ base::DictValue DescribeAgent(const ToolContext& context,
           .Set("createdAt", base::TimeFormatAsIso8601(entry.created))
           .Set("lastActiveAt",
                base::TimeFormatAsIso8601(LastActiveOf(context, entry)))
-          .Set("keep", entry.keep);
+          .Set("keep", entry.keep)
+          .Set("audio", entry.audio)
+          .Set("audioMuted", context.service->profiles().AudioMuted(entry.id));
   base::DictValue extensions;
   extensions.Set("aeblfdkhhhdcdjpifhhbdiojplfjncoa", false);
   for (const auto& [id, enabled] : entry.extensions) {
@@ -223,6 +227,13 @@ base::DictValue DescribeAgent(const ToolContext& context,
 bool GetIdentity(const base::DictValue& args,
                  ProfileRegistry::Identity* identity,
                  std::string* error) {
+  if (const base::Value* audio = args.Find("audio")) {
+    if (!audio->is_string() || !IsValidAudioMode(audio->GetString())) {
+      *error = "audio must be default, muted, or unmuted";
+      return false;
+    }
+    identity->audio = audio->GetString();
+  }
   if (const base::Value* extensions = args.Find("extensions")) {
     if (!extensions->is_dict() || extensions->GetDict().size() > 100) {
       *error =
@@ -422,6 +433,45 @@ void ListAgents(const ToolContext& context,
                   std::move(callback));
 }
 
+base::DictValue AudioSettingsResult(const ProfileRegistry& profiles) {
+  base::ListValue overrides;
+  for (const auto& entry : profiles.List()) {
+    if (entry.audio != "default") {
+      overrides.Append(base::DictValue()
+                           .Set("id", entry.id)
+                           .Set("audio", entry.audio)
+                           .Set("throwaway", entry.throwaway));
+    }
+  }
+  return base::DictValue()
+      .Set("defaultMuted", profiles.DefaultAudioMuted())
+      .Set("muteAllAgents", profiles.MuteAllAgents())
+      .Set("overrides", std::move(overrides));
+}
+
+void GetAudioSettings(const ToolContext& context,
+                      const base::DictValue& args,
+                      ToolCallback callback) {
+  std::move(callback).Run(ToolResult::Json(
+      base::Value(AudioSettingsResult(context.service->profiles()))));
+}
+
+void SetAudioSettings(const ToolContext& context,
+                      const base::DictValue& args,
+                      ToolCallback callback) {
+  for (const char* key : {"defaultMuted", "muteAllAgents"}) {
+    if (const base::Value* value = args.Find(key); value && !value->is_bool()) {
+      std::move(callback).Run(
+          ToolResult::Error(std::string(key) + " must be a boolean"));
+      return;
+    }
+  }
+  context.service->profiles().SetAudioSettings(args.FindBool("defaultMuted"),
+                                               args.FindBool("muteAllAgents"));
+  context.service->sessions().RefreshAudio();
+  GetAudioSettings(context, args, std::move(callback));
+}
+
 void CreateAgent(const ToolContext& context,
                  const base::DictValue& args,
                  ToolCallback callback) {
@@ -514,6 +564,9 @@ void UpdateAgent(const ToolContext& context,
     return;
   }
   context.service->sessions().RefreshGroups(*id);
+  if (identity.audio) {
+    context.service->sessions().RefreshAudio();
+  }
   if (identity.extensions) {
     for (const auto* session : context.service->sessions().List()) {
       if (session->agent == *id) {
@@ -997,6 +1050,7 @@ constexpr char kCreateAgentArgs[] = R"({"type":"object","properties":{
   "name":{"type":"string","description":"Friendly name, shown on the agent's tabs (max 64 chars; default: the id)."},
   "color":{"type":"string","enum":["grey","blue","red","yellow","green","pink","purple","cyan","orange"],"description":"Color of the agent's tabs (default: picked from the id)."},
   "avatar":{"type":"string","description":"Optional image: https: or data:image/ URL (max 256 KB); empty removes it."},
+  "audio":{"type":"string","enum":["default","muted","unmuted"],"description":"Agent sound policy, applied immediately to every open tab and future tabs. Default inherits the browser agent default (muted). Mute all agents takes precedence."},
   "keep":{"type":"boolean","description":"Never delete this agent in bulk (delete-idle-agents, the cleanup on chrome://agents). Set it on agents that hold a real login."},
   "extensions":{"type":"object","additionalProperties":{"type":"boolean"},"description":"Per-extension overrides keyed by extension ID. Merged on update. 1Password (aeblfdkhhhdcdjpifhhbdiojplfjncoa) defaults off for agents. Other extensions default on. Reload or navigate existing tabs after changing this; code already in a document cannot be removed."},
   "persistSessionCookies":{"type":"boolean","description":"Keep session cookies (no expiry) across browser restarts, like Chrome's \"Continue where you left off\" (default true). A change applies at the next browser start."}}})";
@@ -1006,6 +1060,7 @@ constexpr char kUpdateAgentArgs[] = R"({"type":"object","properties":{
   "name":{"type":"string","description":"Friendly name, shown on the agent's tabs (max 64 chars; default: the id)."},
   "color":{"type":"string","enum":["grey","blue","red","yellow","green","pink","purple","cyan","orange"],"description":"Color of the agent's tabs (default: picked from the id)."},
   "avatar":{"type":"string","description":"Optional image: https: or data:image/ URL (max 256 KB); empty removes it."},
+  "audio":{"type":"string","enum":["default","muted","unmuted"],"description":"Agent sound policy, applied immediately to every open tab and future tabs. Default inherits the browser agent default (muted). Mute all agents takes precedence."},
   "keep":{"type":"boolean","description":"Never delete this agent in bulk (delete-idle-agents, the cleanup on chrome://agents). Set it on agents that hold a real login."},
   "extensions":{"type":"object","additionalProperties":{"type":"boolean"},"description":"Per-extension overrides keyed by extension ID. Merged on update. 1Password (aeblfdkhhhdcdjpifhhbdiojplfjncoa) defaults off for agents. Other extensions default on. Reload or navigate existing tabs after changing this; code already in a document cannot be removed."},
   "persistSessionCookies":{"type":"boolean","description":"Keep session cookies (no expiry) across browser restarts, like Chrome's \"Continue where you left off\" (default true). A change applies at the next browser start."},
@@ -1062,10 +1117,23 @@ constexpr char kListAgentsArgs[] = R"({"type":"object","properties":{
   "avatarData":{"type":"boolean","description":"Include uploaded avatar images (large; default: summarized)."},
   "usage":{"type":"boolean","description":"Add memoryBytes, cpuPercent (of one core) and processes per agent, measured over the agent's own processes (takes ~2-3 s for a fresh sample, at most 6 s; a metric not measured by then is left out; default false)."}}})";
 
+constexpr char kSetAudioSettingsArgs[] = R"({"type":"object","properties":{
+  "defaultMuted":{"type":"boolean","description":"Mute agents inheriting the default (initially true)."},
+  "muteAllAgents":{"type":"boolean","description":"Mute every agent, overriding unmute exceptions (initially false)."}},
+  "additionalProperties":false})";
+
 constexpr Tool kTools[] = {
+    {"get-audio-settings",
+     "Get agent audio defaults and per-agent overrides. User tabs are "
+     "unaffected.",
+     kNoArgs, &GetAudioSettings},
+    {"set-audio-settings",
+     "Change agent audio defaults immediately for existing and future tabs. "
+     "User tabs are unaffected. Use update-agent audio for exceptions.",
+     kSetAudioSettingsArgs, &SetAudioSettings},
     {"list-agents",
      "List agents: identity (name, color, avatar), persistSessionCookies, "
-     "keep, lastActiveAt, "
+     "keep, lastActiveAt, audio (policy), audioMuted (effective agent policy), "
      "open sessions and tabs; throwaway agents with idleMinutes and "
      "expiresAt. usage: true adds memory and CPU per agent.",
      kListAgentsArgs, &ListAgents},
@@ -1077,7 +1145,7 @@ constexpr Tool kTools[] = {
      "after idleMinutes without activity).",
      kCreateAgentArgs, &CreateAgent},
     {"update-agent",
-     "Change an agent's name, color or avatar; its open tabs follow. "
+     "Change an agent's identity or audio policy; its open tabs follow. "
      "persistSessionCookies applies at the next browser start. extensions "
      "changes require a fresh navigation to remove existing injected code.",
      kUpdateAgentArgs, &UpdateAgent},

@@ -135,6 +135,12 @@ class AgentTabLease : public content::WebContentsUserData<AgentTabLease>,
   }
 
   // content::WebContentsObserver:
+  void DidFinishNavigation(content::NavigationHandle*) override {
+    if (manager_) {
+      manager_->ApplyAudio(web_contents());
+    }
+  }
+
   void DidOpenRequestedURL(content::WebContents* new_contents,
                            content::RenderFrameHost* source_render_frame_host,
                            const GURL& url,
@@ -823,6 +829,26 @@ void SessionManager::Lease(content::WebContents* contents,
                            const std::string& session_id) {
   AgentTabLease::CreateForWebContents(contents, session_id,
                                       weak_factory_.GetWeakPtr());
+  std::erase_if(leased_tabs_, [contents](const auto& tab) {
+    return !tab || tab.get() == contents;
+  });
+  leased_tabs_.push_back(contents->GetWeakPtr());
+  ApplyAudio(contents);
+}
+
+void SessionManager::ApplyAudio(content::WebContents* contents) {
+  const std::string agent = AgentOf(contents);
+  if (!agent.empty()) {
+    contents->SetAudioMuted(registry_->AudioMuted(agent));
+  }
+}
+
+void SessionManager::RefreshAudio() {
+  std::erase_if(leased_tabs_, [](const auto& tab) { return !tab; });
+  const auto tabs = leased_tabs_;
+  for (const auto& tab : tabs) {
+    ApplyAudio(tab.get());
+  }
 }
 
 void SessionManager::AddToSessionGroup(
