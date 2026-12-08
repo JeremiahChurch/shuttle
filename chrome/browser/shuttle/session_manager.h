@@ -147,6 +147,15 @@ class SessionManager : public TabStripModelObserver {
   // Browser-created tabs: lease in the right partition before navigation.
   std::unique_ptr<content::WebContents> CreateTabForNavigation(
       const std::string& agent_id, const GURL& url, bool hidden);
+  // Session restore must retain identity before creating/loading a page. The
+  // saved group/session may have disappeared, but an identity must still exist.
+  std::map<std::string, std::string> CaptureRestoreData(
+      content::WebContents* contents) const;
+  bool RestoreTabLease(content::WebContents* contents,
+                       const std::map<std::string, std::string>& data);
+  void FinishRestoredTab(content::WebContents* contents);
+  void RecordRestoreData(content::WebContents* contents,
+                         bool include_navigation = false);
   // Closes without beforeunload/unload handlers (no dialog can keep the tab):
   // for automatic closes, which must not leave a tab behind.
   void DiscardTab(content::WebContents* contents);

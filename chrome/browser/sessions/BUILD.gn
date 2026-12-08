@@ -86,6 +86,7 @@ source_set("impl") {
     "//chrome/browser:buildflags",
     "//chrome/browser/lifetime",
     "//chrome/browser/search",
+    "//chrome/browser/shuttle",
   ]
 
   if (enable_extensions_core) {

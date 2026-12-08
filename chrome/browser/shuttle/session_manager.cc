@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -24,12 +25,15 @@
 #include "base/values.h"
 #include "chrome/browser/headless/headless_mode_util.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
-#include "chrome/browser/shuttle/home_tab_manager.h"
-#include "chrome/browser/shuttle/profile_registry.h"
-#include "chrome/browser/shuttle/switches.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sessions/session_service.h"
+#include "chrome/browser/sessions/session_service_factory.h"
+#include "chrome/browser/shuttle/agent_restore_data.h"
+#include "chrome/browser/shuttle/home_tab_manager.h"
+#include "chrome/browser/shuttle/profile_registry.h"
+#include "chrome/browser/shuttle/switches.h"
 #include "chrome/browser/tab_list/tab_removed_reason.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
@@ -44,6 +48,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
+#include "components/sessions/content/session_tab_helper.h"
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_group.h"
@@ -87,7 +92,11 @@ class ViewportEmulator : public content::DevToolsAgentHostClient {
     }
   }
 
-  void Apply(content::WebContents* contents, const gfx::Size& size) {
+  void Apply(content::WebContents* contents,
+             const gfx::Size& size,
+             float scale = 1,
+             float device_scale_factor = 0,
+             bool mobile = false) {
     if (!host_) {
       host_ = content::DevToolsAgentHost::GetOrCreateFor(contents);
       if (!host_->AttachClient(this)) {
@@ -101,8 +110,9 @@ class ViewportEmulator : public content::DevToolsAgentHostClient {
     message.Set("params", base::DictValue()
                               .Set("width", size.width())
                               .Set("height", size.height())
-                              .Set("deviceScaleFactor", 0)
-                              .Set("mobile", false));
+                              .Set("deviceScaleFactor", device_scale_factor)
+                              .Set("scale", scale)
+                              .Set("mobile", mobile));
     std::string json = base::WriteJson(message).value_or("{}");
     host_->DispatchProtocolMessage(this, base::as_byte_span(json));
   }
@@ -129,15 +139,25 @@ class AgentTabLease : public content::WebContentsUserData<AgentTabLease>,
 
   const std::string& session_id() const { return session_id_; }
   const std::optional<gfx::Size>& viewport() const { return viewport_; }
-  void set_viewport(const gfx::Size& size) {
-    viewport_ = size;
-    emulator_.Apply(web_contents(), size);
+  void set_viewport(const gfx::Size& size,
+                    float scale = 1,
+                    float device_scale_factor = 0,
+                    bool mobile = false) {
+    viewport_ = size.IsEmpty() ? std::nullopt : std::make_optional(size);
+    emulator_.Apply(web_contents(), size, scale, device_scale_factor, mobile);
+  }
+
+  void DeviceEmulationViewportChanged() override {
+    if (manager_) {
+      manager_->RecordRestoreData(web_contents());
+    }
   }
 
   // content::WebContentsObserver:
   void DidFinishNavigation(content::NavigationHandle*) override {
     if (manager_) {
       manager_->ApplyAudio(web_contents());
+      manager_->RecordRestoreData(web_contents(), true);
     }
   }
 
@@ -722,6 +742,131 @@ std::unique_ptr<content::WebContents> SessionManager::CreateTabForNavigation(
   return contents;
 }
 
+std::map<std::string, std::string> SessionManager::CaptureRestoreData(
+    content::WebContents* contents) const {
+  const std::string agent_id = ProfileRegistry::IdForConfig(
+      contents->GetPrimaryMainFrame()->GetStoragePartition()->GetConfig());
+  if (agent_id.empty()) {
+    return {};
+  }
+  // Even an unleased or deleted agent partition is marked as agent-owned.
+  // A missing generation must fail closed, never turn it into a user tab.
+  std::map<std::string, std::string> data = {{kRestoreAgent, agent_id}};
+  if (const auto agent = registry_->Get(agent_id)) {
+    data[kRestoreAgentCreated] = base::NumberToString(
+        agent->created.ToDeltaSinceWindowsEpoch().InMicroseconds());
+  }
+  data[kRestoreSession] = SessionOf(contents);
+  if (const auto viewport = contents->GetDeviceEmulationViewport()) {
+    data[kRestoreViewportWidth] = base::NumberToString(viewport->size.width());
+    data[kRestoreViewportHeight] =
+        base::NumberToString(viewport->size.height());
+    data[kRestoreViewportScale] = base::NumberToString(viewport->scale);
+    data[kRestoreViewportDeviceScale] =
+        base::NumberToString(viewport->device_scale_factor);
+    data[kRestoreViewportMobile] = viewport->mobile ? "true" : "false";
+  } else {
+    // Empty values overwrite older policy in an existing session log.
+    data[kRestoreViewportWidth] = "";
+    data[kRestoreViewportHeight] = "";
+    data[kRestoreViewportScale] = "";
+    data[kRestoreViewportDeviceScale] = "";
+    data[kRestoreViewportMobile] = "";
+  }
+  return data;
+}
+
+bool SessionManager::RestoreTabLease(
+    content::WebContents* contents,
+    const std::map<std::string, std::string>& data) {
+  const auto id = data.find(kRestoreAgent);
+  if (id == data.end()) {
+    return true;
+  }
+  const auto agent = registry_->Get(id->second);
+  const auto created = data.find(kRestoreAgentCreated);
+  if (!agent || created == data.end() ||
+      created->second !=
+          base::NumberToString(
+              agent->created.ToDeltaSinceWindowsEpoch().InMicroseconds()) ||
+      contents->GetPrimaryMainFrame()->GetStoragePartition()->GetConfig() !=
+          registry_->PartitionConfig(agent->id)) {
+    return false;
+  }
+  const Session* session = nullptr;
+  if (const auto saved_session = data.find(kRestoreSession);
+      saved_session != data.end()) {
+    session = Get(saved_session->second);
+    if (session && session->agent != agent->id) {
+      session = nullptr;
+    }
+  }
+  if (!session) {
+    session = LatestSession(agent->id);
+  }
+  const std::string session_id = session ? session->id : Open(agent->id).id;
+  Lease(contents, session_id);
+  const auto width = data.find(kRestoreViewportWidth);
+  const auto height = data.find(kRestoreViewportHeight);
+  const auto scale = data.find(kRestoreViewportScale);
+  int w = 0;
+  int h = 0;
+  double factor = 1;
+  if (width != data.end() && height != data.end() && scale != data.end() &&
+      base::StringToInt(width->second, &w) &&
+      base::StringToInt(height->second, &h) &&
+      base::StringToDouble(scale->second, &factor) && w >= 0 && h >= 0 &&
+      w <= 10000000 && h <= 10000000 && std::isfinite(factor) && factor > 0 &&
+      factor <= 10) {
+    double device_scale_factor = 0;
+    if (const auto device_scale = data.find(kRestoreViewportDeviceScale);
+        device_scale != data.end() && !device_scale->second.empty()) {
+      if (!base::StringToDouble(device_scale->second, &device_scale_factor) ||
+          !std::isfinite(device_scale_factor) || device_scale_factor < 0) {
+        return false;
+      }
+    }
+    const auto mobile = data.find(kRestoreViewportMobile);
+    AgentTabLease::FromWebContents(contents)->set_viewport(
+        gfx::Size(w, h), factor, device_scale_factor,
+        mobile != data.end() && mobile->second == "true");
+  }
+  return true;
+}
+
+void SessionManager::FinishRestoredTab(content::WebContents* contents) {
+  const auto session_id = SessionOf(contents);
+  if (!session_id.empty()) {
+    AddToSessionGroup(contents->GetWeakPtr(), session_id);
+    RecordRestoreData(contents);
+  }
+}
+
+void SessionManager::RecordRestoreData(content::WebContents* contents,
+                                       bool include_navigation) {
+  if (contents->IsBeingDestroyed()) {
+    return;
+  }
+  auto* helper = sessions::SessionTabHelper::FromWebContents(contents);
+  auto* service = SessionServiceFactory::GetForProfileIfExisting(profile_);
+  if (!helper || !service) {
+    return;  // Not inserted into a tab strip yet, or profile is shutting down.
+  }
+  for (const auto& [key, value] : CaptureRestoreData(contents)) {
+    service->AddTabExtraData(helper->window_id(), helper->session_id(),
+                             key.c_str(), value);
+  }
+  if (include_navigation) {
+    // The agent namespace may not exist at initial tab insertion. Record its
+    // association after the first committed document creates it.
+    const auto location = FindInTabStrips(contents);
+    if (location.tab_strip) {
+      service->TabRestored(contents,
+                           location.tab_strip->IsTabPinned(location.index));
+    }
+  }
+}
+
 void SessionManager::ReleaseTab(content::WebContents* contents) {
   TabLocation location = FindInTabStrips(contents);
   if (location.tab_strip) {
@@ -834,6 +979,7 @@ void SessionManager::Lease(content::WebContents* contents,
   });
   leased_tabs_.push_back(contents->GetWeakPtr());
   ApplyAudio(contents);
+  RecordRestoreData(contents);
 }
 
 void SessionManager::ApplyAudio(content::WebContents* contents) {
@@ -1184,6 +1330,11 @@ void SessionManager::OnTabStripModelChanged(
     TabStripModel* tab_strip,
     const TabStripModelChange& change,
     const TabStripSelectionChange& selection) {
+  if (change.type() == TabStripModelChange::kInserted) {
+    for (const auto& inserted : change.GetInsert()->contents) {
+      RecordRestoreData(inserted.contents);
+    }
+  }
   if (selection.active_tab_changed() && selection.new_contents) {
     const std::string session_id = SessionOf(selection.new_contents);
     if (!session_id.empty()) {

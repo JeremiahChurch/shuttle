@@ -23,6 +23,8 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser_live_tab_context.h"
+#include "chrome/browser/ui/browser_tabrestore.h"
+#include "components/sessions/core/tab_restore_types.h"
 #else
 #include "chrome/browser/ui/android/tab_model/android_live_tab_context.h"
 #endif
@@ -82,6 +84,11 @@ ChromeTabRestoreServiceClient::FindLiveTabContextWithGroup(
 #else
   return BrowserLiveTabContext::FindContextWithGroup(group, profile_);
 #endif
+}
+
+bool ChromeTabRestoreServiceClient::ShouldRestoreTab(
+    const sessions::tab_restore::Tab& tab) {
+  return chrome::CanRestoreTab(profile_, tab.extra_data, tab.group.has_value());
 }
 
 bool ChromeTabRestoreServiceClient::ShouldTrackURLForRestore(const GURL& url) {

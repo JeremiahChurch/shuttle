@@ -125,6 +125,7 @@ source_set("shared") {
     "core/session_types.cc",
     "core/session_types.h",
     "core/tab_restore_service.h",
+    "core/tab_restore_pruning.h",
     "core/tab_restore_service_client.cc",
     "core/tab_restore_service_client.h",
     "core/tab_restore_service_helper.cc",
