@@ -678,6 +678,10 @@ class CONTENT_EXPORT WebContentsObserver : public base::CheckedObserver {
   // Invoked when the primary main frame changes size.
   virtual void PrimaryMainFrameWasResized(bool width_changed) {}
 
+  // Device-emulation geometry was set or cleared, including metrics changes
+  // that leave the native view size alone (or precede creation of that view).
+  virtual void DeviceEmulationViewportChanged() {}
+
   // Invoked when the given frame changes its window.name property.
   virtual void FrameNameChanged(RenderFrameHost* render_frame_host,
                                 const std::string& name) {}

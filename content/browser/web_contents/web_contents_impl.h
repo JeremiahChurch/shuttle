@@ -1394,6 +1394,10 @@ class CONTENT_EXPORT WebContentsImpl
   // size changed.
   bool SetDeviceEmulationSize(const gfx::Size& new_size);
   void ClearDeviceEmulationSize();
+  std::optional<DeviceEmulationViewport> GetDeviceEmulationViewport()
+      const override;
+  void SetDeviceEmulationViewport(
+      std::optional<DeviceEmulationViewport> viewport);
 
   AudioStreamMonitor* audio_stream_monitor() { return &audio_stream_monitor_; }
 
@@ -2639,6 +2643,7 @@ class CONTENT_EXPORT WebContentsImpl
   // When device emulation is enabled, override the size of current and newly
   // created render views/widgets.
   gfx::Size device_emulation_size_;
+  std::optional<DeviceEmulationViewport> device_emulation_viewport_;
   gfx::Size view_size_before_emulation_;
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)

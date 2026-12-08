@@ -927,7 +927,12 @@ source_set("browser_native_widget_factory") {
 
 source_set("contents_web_view") {
   public = [ "contents_web_view.h" ]
-  sources = [ "contents_web_view.cc" ]
+  sources = [
+    "agent_viewport_frame.cc",
+    "agent_viewport_frame.h",
+    "agent_viewport_frame_geometry.h",
+    "contents_web_view.cc",
+  ]
   public_deps = [
     ":web_contents_close_handler_delegate",
     "//base",
@@ -942,6 +947,8 @@ source_set("contents_web_view") {
   deps = [
     ":safe_invoke",
     ":web_contents_close_handler",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/shuttle",
     "//chrome/browser/ui/color:color_headers",
     "//chrome/browser/ui/views:status_bubble",
     "//chrome/browser/ui/views/animations",
@@ -952,6 +959,7 @@ source_set("contents_web_view") {
     "//third_party/blink/public/common:headers",
     "//ui/color:color_headers",
     "//ui/compositor",
+    "//ui/gfx",
     "//ui/views",
   ]
   if (use_aura) {

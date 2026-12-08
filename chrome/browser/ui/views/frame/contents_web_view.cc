@@ -5,9 +5,16 @@
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 
 #include "base/debug/dump_without_crashing.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/shuttle/shuttle_service.h"
+#include "chrome/browser/shuttle/shuttle_service_factory.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/animations/common_animation_values.h"
+#include "chrome/browser/ui/views/frame/agent_viewport_frame.h"
+#include "chrome/browser/ui/views/frame/agent_viewport_frame_geometry.h"
 #include "chrome/browser/ui/views/frame/safe_invoke/safe_invoke.h"
 #include "chrome/browser/ui/views/frame/web_contents_close_handler.h"
 #include "chrome/browser/ui/views/status_bubble_views.h"
@@ -44,6 +51,7 @@ ContentsWebView::ContentsWebView(content::BrowserContext* browser_context)
   status_bubble_ = std::make_unique<StatusBubbleViews>(this);
   status_bubble_->Reposition();
   web_contents_close_handler_ = std::make_unique<WebContentsCloseHandler>(this);
+  agent_viewport_frame_ = AddChildView(std::make_unique<AgentViewportFrame>());
 }
 
 ContentsWebView::~ContentsWebView() = default;
@@ -154,6 +162,7 @@ void ContentsWebView::OnLetterboxingChanged() {
 
 void ContentsWebView::SetWebContents(content::WebContents* web_contents) {
   views::WebView::SetWebContents(web_contents);
+  UpdateAgentViewportFrame();
   if (web_contents == nullptr) {
     status_bubble_.reset();
     holder()->SetProperty(views::kIsBlockedByModalKey, false);
@@ -175,6 +184,60 @@ void ContentsWebView::SetWebContents(content::WebContents* web_contents) {
   SafeInvoke(
       web_modal::WebContentsModalDialogManager::FromWebContents(web_contents))
       .Then(&web_modal::WebContentsModalDialogManager::UpdateDialogHost);
+}
+
+void ContentsWebView::OnBoundsChanged(const gfx::Rect& previous_bounds) {
+  views::WebView::OnBoundsChanged(previous_bounds);
+  UpdateAgentViewportFrame();
+}
+
+void ContentsWebView::PrimaryMainFrameWasResized(bool width_changed) {
+  UpdateAgentViewportFrame();
+}
+
+void ContentsWebView::DeviceEmulationViewportChanged() {
+  UpdateAgentViewportFrame();
+}
+
+void ContentsWebView::UpdateAgentViewportFrame() {
+  if (!agent_viewport_frame_) {
+    return;
+  }
+  agent_viewport_frame_->SetBoundsRect(GetContentsBounds());
+  auto* contents = web_contents();
+  auto* view = contents ? contents->GetRenderWidgetHostView() : nullptr;
+  const auto emulation =
+      contents ? contents->GetDeviceEmulationViewport() : std::nullopt;
+  gfx::Rect viewport;
+  gfx::Size size;
+  if (view && emulation) {
+    gfx::Rect native = view->GetViewBounds();
+    native.Offset(-agent_viewport_frame_->GetBoundsInScreen().x(),
+                  -agent_viewport_frame_->GetBoundsInScreen().y());
+    viewport = AgentViewportFrameBounds(emulation->size,
+                                        agent_viewport_frame_->GetLocalBounds(),
+                                        native, emulation->scale);
+    size = AgentViewportLogicalSize(emulation->size, native.size(),
+                                    emulation->scale);
+  }
+  std::u16string label;
+  if (!viewport.IsEmpty()) {
+    auto* service = shuttle::ShuttleServiceFactory::GetForProfile(
+        Profile::FromBrowserContext(contents->GetBrowserContext()));
+    const std::string agent = service ? service->AgentOfTab(contents) : "";
+    // A tab's owner is known; the CDP transport does not identify which client
+    // sent the override. Do not claim the owner was necessarily the sender.
+    label = (agent.empty() ? u"CDP viewport " : u"agent viewport ") +
+            base::NumberToString16(size.width()) + u" x " +
+            base::NumberToString16(size.height());
+    if (emulation->scale != 1) {
+      label += u", scale " + base::NumberToString16(emulation->scale);
+    }
+    if (!agent.empty()) {
+      label += u", tab: " + base::UTF8ToUTF16(agent);
+    }
+  }
+  agent_viewport_frame_->Update(viewport, label);
 }
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
@@ -280,6 +343,7 @@ void ContentsWebView::RenderViewReady() {
     UpdateBackgroundColor();
   }
   WebView::RenderViewReady();
+  UpdateAgentViewportFrame();
 }
 
 BEGIN_METADATA(ContentsWebView)

@@ -1174,6 +1174,20 @@ void EmulationHandler::UpdateDeviceEmulationState(
           UpdateDeviceEmulationStateForHost(host->GetRenderWidgetHost(),
                                             cache_behavior);
       });
+  // Expose the same effective geometry to browser chrome without changing the
+  // native view or renderer. dontSetVisibleSize and scale must be observable.
+  if (auto* contents = GetWebContents();
+      contents && !contents->IsBeingDestroyed()) {
+    contents->SetDeviceEmulationViewport(
+        device_emulation_enabled_
+            ? std::make_optional(WebContents::DeviceEmulationViewport{
+                  device_emulation_params_.view_size,
+                  device_emulation_params_.scale,
+                  device_emulation_params_.device_scale_factor,
+                  device_emulation_params_.screen_type ==
+                      blink::mojom::EmulatedScreenType::kMobile})
+            : std::nullopt);
+  }
 }
 
 void EmulationHandler::UpdateDeviceEmulationStateForHost(

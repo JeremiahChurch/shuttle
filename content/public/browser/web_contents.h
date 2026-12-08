@@ -1266,6 +1266,20 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
   // Get the size of a WebContents.
   virtual gfx::Size GetSize() = 0;
 
+  struct DeviceEmulationViewport {
+    // A zero dimension follows the native view size divided by scale, as in
+    // Blink's screen metrics emulator. Sizes are in DIPs before scaling.
+    gfx::Size size;
+    float scale = 1;
+    float device_scale_factor = 0;
+    bool mobile = false;
+  };
+
+  // The effective emulated viewport, including metrics overrides that leave
+  // the native view size alone. Reading this does not resize the page.
+  virtual std::optional<DeviceEmulationViewport> GetDeviceEmulationViewport()
+      const = 0;
+
   // Returns the current drop data, if any.
   virtual DropData* GetDropData() = 0;
 

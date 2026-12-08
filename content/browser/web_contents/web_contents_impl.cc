@@ -12492,6 +12492,8 @@ bool WebContentsImpl::SetDeviceEmulationSize(const gfx::Size& new_size) {
   // Shuttle: no view yet (or the renderer is gone); Emulation over CDP
   // must not crash the browser.
   if (!rwhv) {
+    observers_.NotifyObservers(
+        &WebContentsObserver::DeviceEmulationViewportChanged);
     return false;
   }
 
@@ -12504,26 +12506,47 @@ bool WebContentsImpl::SetDeviceEmulationSize(const gfx::Size& new_size) {
     rwhv->SetSize(new_size);
   }
 
+  observers_.NotifyObservers(
+      &WebContentsObserver::DeviceEmulationViewportChanged);
+
   return current_size != new_size;
 }
 
 void WebContentsImpl::ClearDeviceEmulationSize() {
   OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::ClearDeviceEmulationSize");
   RenderWidgetHostView* rwhv = GetPrimaryMainFrame()->GetView();
-  if (!rwhv) {
-    return;
-  }
   // WebContentsView could get resized during emulation, which also resizes
   // RWHV. If it happens, assume user would like to keep using the size after
   // emulation.
   // TODO(jzfeng): Prohibit resizing RWHV through any other means (at least when
   // WebContentsView size changes).
-  if (!view_size_before_emulation_.IsEmpty() && rwhv &&
+  if (rwhv && !view_size_before_emulation_.IsEmpty() &&
       rwhv->GetViewBounds().size() == device_emulation_size_) {
     rwhv->SetSize(view_size_before_emulation_);
   }
   device_emulation_size_ = gfx::Size();
   view_size_before_emulation_ = gfx::Size();
+  observers_.NotifyObservers(
+      &WebContentsObserver::DeviceEmulationViewportChanged);
+}
+
+std::optional<WebContents::DeviceEmulationViewport>
+WebContentsImpl::GetDeviceEmulationViewport() const {
+  if (device_emulation_viewport_) {
+    return device_emulation_viewport_;
+  }
+  // Emulation.setVisibleSize can also be used without device metrics.
+  if (!device_emulation_size_.IsEmpty()) {
+    return DeviceEmulationViewport{device_emulation_size_, 1};
+  }
+  return std::nullopt;
+}
+
+void WebContentsImpl::SetDeviceEmulationViewport(
+    std::optional<DeviceEmulationViewport> viewport) {
+  device_emulation_viewport_ = viewport;
+  observers_.NotifyObservers(
+      &WebContentsObserver::DeviceEmulationViewportChanged);
 }
 
 ForwardingAudioStreamFactory* WebContentsImpl::GetAudioStreamFactory() {
