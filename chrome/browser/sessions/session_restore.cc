@@ -1303,6 +1303,13 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
         continue;  // Every tab from this identity was rejected.
       }
       const tab_groups::TabGroupId& new_tab_group_id = group->second;
+      // Agent leases recreate their current group instead of using this
+      // historical id. GetTabGroup() CHECKs membership, so reject stale ids
+      // before looking up a group or recording saved-group metadata.
+      if (!browser->GetTabStripModel()->group_model()->ContainsTabGroup(
+              new_tab_group_id)) {
+        continue;
+      }
       if (session_tab_group->saved_guid) {
         // We add this mapping to ensure the call to
         // TabStripModel::ChangeTabGroupVisuals results in writing the saved
@@ -1312,13 +1319,6 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
             new_tab_group_id, session_tab_group->saved_guid.value());
       }
 
-      TabGroup* model_tab_group =
-          browser->GetTabStripModel()->group_model()->GetTabGroup(
-              new_tab_group_id);
-      // Shuttle: restored tabs come back ungrouped (browser_tabrestore).
-      if (!model_tab_group) {
-        continue;
-      }
       browser->GetTabStripModel()->ChangeTabGroupVisuals(
           new_tab_group_id, session_tab_group->visual_data);
     }

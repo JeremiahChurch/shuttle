@@ -44,6 +44,15 @@ text and a last-tab close can destroy the group and its window.
   are reapplied through the agent's internal emulation client. Zero dimensions
   retain CDP's follow-native-size behavior. Obsolete CDP connections and target
   ids are not restored. Cookies remain in their existing fixed partition.
+- Agent restores initialize their renderer widget after installing the isolated
+  sessionStorage namespace and before applying emulation or loading the saved
+  navigation. A renderer-less restore retained dimensions but silently lost
+  device pixel ratio and mobile screen policy. This eagerly initializes restored
+  agent renderers; ordinary tabs retain Chromium's lazy renderer initialization.
+- Full-session group metadata is applied only when the remapped group exists.
+  Agent leases create current identity groups, so their historical remapped ids
+  are absent. Looking up an absent id with `GetTabGroup()` aborts the browser;
+  membership must be checked before saved-group mapping or visual updates.
 
 Ordinary ungrouped tabs use the existing restore behavior. Explicitly taking a
 tab back from an agent still reopens it in ordinary storage; its new history is
@@ -77,22 +86,35 @@ From `tools/shuttle/`, after building the combined candidate:
 
 ```sh
 node scripts/test-agent-restore.mjs ../../out/AgentViewportFrame/shuttle
+node scripts/test-agent-restore.mjs ../../out/AgentViewportFrame/shuttle --native
 ```
 
 The test covers the last agent tab after its group and original session are
 gone, different agent/user cookies, the first restored request's cookies,
 partition-specific session storage, current sound policy, fixed and direct CDP
 viewports, mobile/DPR restoration, current name/color, a whole closed window
-with two identities, a rejected selected tab with a survivor, and an
-all-rejected window after deletion/recreation. It checks that rejected pages
-send no requests and that no empty window is left. It retains its profile and
-browser log on failure.
+with two identities, a rejected selected tab with a survivor, and rejected
+agent entries after deletion/recreation. Shuttle's protected ordinary home tab
+remains eligible in these window fixtures; its restoration is not an agent
+isolation failure. Cases where every entry is rejected are also covered by the
+production pruning test. Rejected pages must send no requests.
+
+The script then closes the owned browser with a grouped agent tab still open
+and relaunches the same disposable profile with `--restore-last-session`. It
+checks the first restored request's cookie, partition-specific sessionStorage,
+session lease, current sound policy and mobile viewport. Page scripts report
+their initial DPR and screen dimensions before test attachment, so a late
+emulation repair cannot make the regression pass. Responses use `no-store` so
+cookie assertions examine actual restored requests. The optional `--native`
+mode renders real browser chrome on Ozone's private software display. The
+script retains its profile, browser log and synthetic request evidence on
+failure.
 
 The script has to run against a linked candidate to establish runtime behavior.
 A syntax check is not that proof. Also repeat the native Ctrl-Shift-T flow
 manually in the candidate's disposable profile, including closing the last
-agent tab in the last agent window. Full-session startup and legacy metadata
-rejection require the isolated restart/manual checks below.
+agent tab in the last agent window. Legacy metadata rejection and additional
+startup rejection cases require the isolated checks below.
 
 - Close a mixed window with its selected tab in an agent that is then deleted.
   Restore it and verify the surviving identity's tab is selected and visible.

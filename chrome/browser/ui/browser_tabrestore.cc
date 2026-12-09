@@ -111,8 +111,15 @@ std::unique_ptr<WebContents> CreateRestoredTab(
             browser->GetProfile(), session_storage_namespace);
   }
   create_params.initially_hidden = initially_hidden;
+  // Agent emulation is applied by RestoreTabLease before loading the saved
+  // navigation. Its renderer widget must exist then: applying metrics to a
+  // renderer-less WebContents preserves only the size, not DPR/mobile policy.
+  // CreateWithSessionStorage installs the agent namespace before initializing
+  // the renderer, so the initial document also uses the isolated storage.
   create_params.desired_renderer_state =
-      WebContents::CreateParams::kNoRendererProcess;
+      agent_partition
+          ? WebContents::CreateParams::kInitializeAndWarmupRendererProcess
+          : WebContents::CreateParams::kNoRendererProcess;
   create_params.last_active_time_ticks = last_active_time_ticks;
   create_params.last_active_time = last_active_time;
   std::unique_ptr<WebContents> web_contents =

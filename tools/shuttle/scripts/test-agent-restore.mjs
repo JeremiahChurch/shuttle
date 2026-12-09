@@ -1,4 +1,4 @@
-// Agent restore isolation integration test. Usage: node test-agent-restore.mjs <candidate>
+// Agent restore isolation integration test. Usage: node test-agent-restore.mjs <candidate> [--native]
 // Owns an ephemeral-port headless browser, isolated profile and synthetic
 // extension. Never connects to an installed browser. The extension sessions API
 // exercises the same TabRestoreService used by Ctrl-Shift-T without desktop keys.
@@ -11,11 +11,16 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
 
-if (process.argv.length !== 3) {
-  console.error('usage: node test-agent-restore.mjs <candidate-binary>');
+if (process.argv.length < 3 || process.argv.length > 4 ||
+    (process.argv[3] && process.argv[3] !== '--native')) {
+  console.error('usage: node test-agent-restore.mjs <candidate-binary> [--native]');
   process.exit(2);
 }
 const binary = resolve(process.argv[2]);
+// Native chrome on a private software display, without desktop input/capture.
+const display = process.argv[3] === '--native'
+  ? ['--ozone-platform=headless', '--disable-gpu', '--in-process-gpu', '--ozone-override-screen-size=2200,1400']
+  : ['--headless'];
 const temp = await mkdtemp(join(tmpdir(), 'shuttle-restore-test-'));
 const profile = join(temp, 'profile');
 const extension = join(temp, 'extension');
@@ -28,10 +33,20 @@ await writeFile(join(extension, 'manifest.json'), JSON.stringify({
 await writeFile(join(extension, 'worker.js'), 'chrome.runtime.onInstalled.addListener(() => {});');
 await writeFile(join(extension, 'control.html'), '<title>Restore test control</title>');
 const requests = [];
+const documents = [];
+const metricsFor = path => documents.filter(d => d.path === path);
 const site = http.createServer((req, res) => {
   requests.push({path: req.url, cookie: req.headers.cookie || ''});
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.url.startsWith('/metrics?')) {
+    documents.push(Object.fromEntries(new URL(req.url, 'http://localhost').searchParams));
+    res.writeHead(204).end();
+    return;
+  }
   res.setHeader('Content-Type', 'text/html');
-  res.end('<meta name="viewport" content="width=device-width,initial-scale=1"><title>Restore isolation probe</title><body>Local test only</body>');
+  // Observe the initial document before a test client attaches or can repair
+  // emulation. A late replay after navigation must not satisfy these checks.
+  res.end('<meta name="viewport" content="width=device-width,initial-scale=1"><script>fetch("/metrics?"+new URLSearchParams({path:location.pathname,width:innerWidth,height:innerHeight,dpr:devicePixelRatio,screenWidth:screen.width,screenHeight:screen.height}))</script><title>Restore isolation probe</title><body>Local test only</body>');
 });
 await new Promise(resolve => site.listen(0, '127.0.0.1', resolve));
 const local = `http://127.0.0.1:${site.address().port}`;
@@ -56,6 +71,7 @@ async function until(fn, label) {
   throw new Error(`timeout: ${label}`);
 }
 async function connect(url) {
+  assert.notEqual(new URL(url).port, '9333', 'never connect to the installed browser');
   const ws = new WebSocket(url);
   const pending = new Map();
   let id = 0;
@@ -91,7 +107,7 @@ async function mcp(name, args = {}) {
 
 try {
   browser = spawn(binary, [
-    '--headless', '--no-first-run', '--no-default-browser-check', '--enable-automation',
+    ...display, '--password-store=basic', '--disable-background-networking', '--no-first-run', '--no-default-browser-check', '--enable-automation',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     `--load-extension=${extension}`, `--disable-extensions-except=${extension}`, 'about:blank',
   ], {stdio: ['ignore', log.fd, log.fd]});
@@ -105,9 +121,10 @@ try {
       return /^\d+$/.test(port) ? port : false;
     } catch {return false;}
   }, 'owned browser port');
+  assert.notEqual(port, '9333');
   base = `http://127.0.0.1:${port}`;
   const info = await (await fetch(base + '/json/version')).json();
-  const send = await connect(info.webSocketDebuggerUrl);
+  let send = await connect(info.webSocketDebuggerUrl);
   const command = await send('Browser.getBrowserCommandLine');
   assert.ok(command.arguments.includes(`--user-data-dir=${profile}`), 'verify profile ownership before mutations');
   const attach = async targetId => (await send('Target.attachToTarget', {targetId, flatten: true})).sessionId;
@@ -148,12 +165,14 @@ try {
   const ordinarySession = await attach(ordinary);
   await until(() => evaluate(ordinarySession, `location.pathname === '/user'`), 'ordinary page');
   await evaluate(ordinarySession, 'document.cookie="identity=user; Path=/"');
+  check('ordinary tab starts unmuted', (await tabAt('/user')).mutedInfo.muted, false);
   await mcp('create-agent', {id: 'restore-one', audio: 'unmuted'});
   const one = await mcp('open-session', {agent: 'restore-one', idleTimeoutMinutes: 0});
   const page = await mcp('allocate-tab', {sessionId: one.sessionId, url: local + '/last', width: 1113, height: 900});
   const sid = await attach(page.targetId);
   await until(() => evaluate(sid, `location.pathname === '/last'`), 'agent page');
   await evaluate(sid, 'document.cookie="identity=agent; Path=/"; sessionStorage.probe="agent-session"');
+  await until(() => metricsFor('/last').length >= 1, 'original initial document');
   const original = await tabAt('/last');
   assert.ok(original.groupId >= 0, 'setup agent tab is grouped');
   await ext(`chrome.tabs.remove(${original.id})`);
@@ -162,6 +181,7 @@ try {
   const lastClosed = await recentlyClosed(['/last']);
   await mcp('close-session', {sessionId: one.sessionId});
   await mcp('set-audio-settings', {muteAllAgents: true});
+  check('master agent mute leaves ordinary sound alone', (await tabAt('/user')).mutedInfo.muted, false);
   await restore(lastClosed);
   const reopened = await until(() => agentTab('restore-one', '/last'), 'last tab gets new lease');
   check('closed session replaced', reopened.sessionId === one.sessionId, false);
@@ -174,21 +194,33 @@ try {
   check('agent session storage restored', await evaluate(restoredSession, 'sessionStorage.probe'), 'agent-session');
   check('viewport restored', await evaluate(restoredSession, '[innerWidth,innerHeight]'), [1113, 900]);
   const reloads = requests.filter(r => r.path === '/last');
-  check('first restored request uses agent cookie', reloads.at(-1).cookie, 'identity=agent');
+  check('restore fetches uncached page', reloads.length > 1, true);
+  check('first restored request uses agent cookie', reloads[1].cookie, 'identity=agent');
   await mcp('set-audio-settings', {muteAllAgents: false});
+  check('clearing master agent mute leaves ordinary sound alone', (await tabAt('/user')).mutedInfo.muted, false);
   check('per-agent unmute survives restore', (await agentTab('restore-one', '/last')).audioMuted, false);
+
+  await until(() => metricsFor('/last').length >= 2, 'first restored initial document');
 
   // Keep another live tab, change identity visuals, then restore the old tab.
   await mcp('allocate-tab', {sessionId: reopened.sessionId, url: local + '/sibling'});
   await send('Emulation.setDeviceMetricsOverride', {
     width: 480, height: 700, deviceScaleFactor: 2, mobile: true, scale: 0.75,
   }, restoredSession);
+  check('direct CDP setup dimensions and DPR',
+    await evaluate(restoredSession, '[innerWidth,innerHeight,devicePixelRatio]'), [480, 700, 2]);
+  const mobileDocumentsBefore = metricsFor('/last').length;
   await ext(`chrome.tabs.remove(${reopenedTab.id})`);
   const renamedClosed = await recentlyClosed(['/last']);
   await mcp('update-agent', {id: 'restore-one', name: 'Current restored identity', color: 'blue'});
   await restore(renamedClosed);
   await until(() => agentTab('restore-one', '/last'), 'tab rejoins existing identity');
   const mobileTab = await agentTab('restore-one', '/last');
+  await until(() => metricsFor('/last').length > mobileDocumentsBefore, 'mobile initial document');
+  const mobileDocument = metricsFor('/last')[mobileDocumentsBefore];
+  check('initial restored script has mobile policy',
+    ['width', 'height', 'dpr', 'screenWidth', 'screenHeight'].map(k => Number(mobileDocument[k])),
+    [480, 700, 2, 480, 700]);
   const mobileSession = await attach(mobileTab.targetId);
   await until(() => evaluate(mobileSession, `location.pathname === '/last'`), 'mobile restored page');
   check('direct CDP dimensions and DPR survive restore',
@@ -218,6 +250,7 @@ try {
     const second = await mcp('allocate-tab', {sessionId: secondSession.sessionId, url: local + pathTwo});
     const secondSid = await attach(second.targetId);
     await until(() => evaluate(secondSid, `location.pathname === ${JSON.stringify(pathTwo)}`), 'second window page');
+    await evaluate(secondSid, 'document.cookie=' + JSON.stringify('identity=' + agentTwo + '; Path=/'));
     let secondTab = await tabAt(pathTwo);
     assert.ok(secondTab.groupId >= 0, 'setup second tab has an agent group');
     if (secondTab.windowId !== window.id) {
@@ -242,18 +275,28 @@ try {
   await until(() => agentTab('restore-two', '/window-two'), 'second agent window tab restored');
   check('whole window restored together', (await tabAt('/window-one')).windowId, (await tabAt('/window-two')).windowId);
   check('whole window keeps agent buckets separate', (await tabAt('/window-one')).groupId === (await tabAt('/window-two')).groupId, false);
+  const wholeFirst = await attach((await agentTab('restore-one', '/window-one')).targetId);
+  const wholeSecond = await attach((await agentTab('restore-two', '/window-two')).targetId);
+  await until(() => evaluate(wholeFirst, "location.pathname === '/window-one'"), 'first whole-window load');
+  await until(() => evaluate(wholeSecond, "location.pathname === '/window-two'"), 'second whole-window load');
+  check('whole window first agent cookie remains isolated', await evaluate(wholeFirst, 'document.cookie'), 'identity=agent');
+  check('whole window second agent cookie remains isolated', await evaluate(wholeSecond, 'document.cookie'), 'identity=restore-two');
 
-  // The selected tab is rejected; the surviving agent tab must become active.
+  // The selected agent is rejected; the protected ordinary home may survive.
   const mixedWindow = await windowWithAgents('/survivor', '/deleted-selected', 'restore-deleted');
   await mcp('delete-agent', {id: 'restore-deleted'});
   const rejectedCount = requests.filter(r => r.path === '/deleted-selected').length;
   await restore(mixedWindow.entry);
   await until(() => agentTab('restore-one', '/survivor'), 'selected deleted tab has survivor');
-  check('surviving tab becomes active', (await tabAt('/survivor')).active, true);
+  const survivorWindow = (await tabAt('/survivor')).windowId;
+  const activeSurvivors = await ext(`chrome.tabs.query({windowId:${survivorWindow},active:true})`);
+  check('restored window has one active survivor', activeSurvivors.length, 1);
+  check('selected deleted identity is not active', activeSurvivors[0].url === local + '/deleted-selected', false);
   check('deleted selected tab not recreated', !!(await tabAt('/deleted-selected')), false);
   check('deleted selected page sends no restored request', requests.filter(r => r.path === '/deleted-selected').length, rejectedCount);
 
-  // All entries rejected, including a new identity using the old agent id.
+  // All agent entries are rejected, including a new identity with the old id.
+  // Shuttle's protected ordinary home tab is still eligible for restoration.
   const rejectedWindow = await windowWithAgents('/deleted-one', '/deleted-two', 'restore-all-deleted');
   await mcp('delete-agent', {id: 'restore-one'});
   await mcp('delete-agent', {id: 'restore-all-deleted'});
@@ -262,20 +305,84 @@ try {
   const rejectedRequests = () => requests.filter(r =>
     r.path === '/deleted-one' || r.path === '/deleted-two').length;
   const countBefore = rejectedRequests();
-  await restore(rejectedWindow.entry);
+  const rejectedRestore = await restore(rejectedWindow.entry);
   await sleep(500);
-  check('all-rejected restore creates no window', (await ext('chrome.windows.getAll({})')).length, windowsBefore);
+  check('ordinary home survives the rejected agent window', (await ext('chrome.windows.getAll({})')).length, windowsBefore + 1);
+  assert.ok(rejectedRestore.ok && rejectedRestore.result.window, 'window restore reports its surviving ordinary home');
+  const homeTabs = await ext(`chrome.tabs.query({windowId:${rejectedRestore.result.window.id}})`);
+  check('rejected agent window restores only its ordinary home', homeTabs.map(t => t.url), ['chrome://agents/']);
   check('deleted identity page is absent', !!(await tabAt('/deleted-two')), false);
   check('recreated identity does not inherit old page', !!(await tabAt('/deleted-one')), false);
   check('all rejected pages send no requests', rejectedRequests(), countBefore);
   check('ordinary user cookie unchanged', await evaluate(ordinarySession, 'document.cookie'), 'identity=user');
-  passed = true;
+  // Regression for session-startup metadata using obsolete group ids. Keep a
+  // grouped agent tab open across a real process exit, unlike the smoke test
+  // that closes its sessions before restarting.
+  await mcp('create-agent', {id: 'restore-persist', audio: 'unmuted'});
+  const persistentSession = await mcp('open-session', {agent: 'restore-persist', idleTimeoutMinutes: 0});
+  const persistentPage = await mcp('allocate-tab', {sessionId: persistentSession.sessionId, url: local + '/persist', width: 777, height: 666});
+  const persistentSid = await attach(persistentPage.targetId);
+  await until(() => evaluate(persistentSid, "location.pathname === '/persist'"), 'persistent page');
+  await until(() => metricsFor('/persist').length >= 1, 'persistent setup initial document');
+  await evaluate(persistentSid, 'document.cookie="identity=persist; Path=/; Max-Age=3600"; sessionStorage.probe="persistent-agent-session"');
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 777, height: 666, deviceScaleFactor: 2, mobile: true, scale: 0.75,
+  }, persistentSid);
+  check('persistent setup has mobile policy',
+    await evaluate(persistentSid, '[innerWidth,innerHeight,devicePixelRatio,screen.width,screen.height]'),
+    [777, 666, 2, 777, 666]);
+  const persistentDocumentsBefore = metricsFor('/persist').length;
+  const stopped = once(browser, 'exit');
+  await send('Browser.close').catch(() => {});
+  await Promise.race([stopped, sleep(10000).then(() => {throw Error('owned browser restart close timed out');})]);
+  assert.equal(browser.exitCode, 0);
+  socket.close();
+  await rm(join(profile, 'DevToolsActivePort'), {force: true});
+  browser = spawn(binary, [
+    ...display, '--password-store=basic', '--disable-background-networking',
+    '--no-first-run', '--no-default-browser-check', '--enable-automation',
+    '--restore-last-session', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    `--load-extension=${extension}`, `--disable-extensions-except=${extension}`,
+  ], {stdio: ['ignore', log.fd, log.fd]});
+  launchError = undefined;
+  browser.on('error', error => {launchError = error;});
+  const restartPort = await until(async () => {
+    if (launchError) throw launchError;
+    assert.equal(browser.exitCode, null, 'owned restarted browser is alive');
+    assert.equal(browser.signalCode, null, 'owned restarted browser did not crash');
+    try {
+      const value = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0];
+      return /^\d+$/.test(value) ? value : false;
+    } catch {return false;}
+  }, 'owned restart port');
+  assert.notEqual(restartPort, '9333');
+  base = `http://127.0.0.1:${restartPort}`;
+  const restartInfo = await (await fetch(base + '/json/version')).json();
+  send = await connect(restartInfo.webSocketDebuggerUrl);
+  const restartedCommand = await send('Browser.getBrowserCommandLine');
+  assert.ok(restartedCommand.arguments.includes(`--user-data-dir=${profile}`), 'verify restarted profile before mutations');
+  const persistentTab = await until(() => agentTab('restore-persist', '/persist'), 'restart restores agent lease');
+  await until(() => metricsFor('/persist').length > persistentDocumentsBefore, 'persistent initial document');
+  const persistentDocument = metricsFor('/persist')[persistentDocumentsBefore];
+  check('initial session-restored script has mobile policy',
+    ['width', 'height', 'dpr', 'screenWidth', 'screenHeight'].map(k => Number(persistentDocument[k])),
+    [777, 666, 2, 777, 666]);
+  const restartedSid = await attach(persistentTab.targetId);
+  await until(() => evaluate(restartedSid, "location.pathname === '/persist'"), 'restart page loads');
+  check('full restart keeps agent cookie', await evaluate(restartedSid, 'document.cookie'), 'identity=persist');
+  check('full restart keeps agent sessionStorage', await evaluate(restartedSid, 'sessionStorage.probe'), 'persistent-agent-session');
+  check('full restart keeps mobile viewport',
+    await evaluate(restartedSid, '[innerWidth,innerHeight,devicePixelRatio,screen.width,screen.height]'),
+    [777, 666, 2, 777, 666]);
+  check('full restart keeps current audio override', persistentTab.audioMuted, false);
+  check('full restart request uses agent cookie', requests.filter(r => r.path === '/persist')[1].cookie, 'identity=persist');
   console.log(`PASS: ${checks} agent restore checks`);
   const exited = once(browser, 'exit');
   await send('Browser.close').catch(() => {});
   await Promise.race([exited, sleep(10000).then(() => {throw Error('owned test browser did not exit');})]);
   assert.equal(browser.exitCode, 0);
   browser = undefined;
+  passed = true;
 } finally {
   socket?.close();
   if (browser && browser.exitCode === null) {
@@ -286,5 +393,8 @@ try {
   await new Promise(resolve => site.close(resolve));
   await log.close();
   if (passed) await rm(temp, {recursive: true});
-  else console.error(`FAIL: evidence retained at ${temp}`);
+  else {
+    await writeFile(join(temp, 'synthetic-requests.json'), JSON.stringify({requests, documents}, null, 2));
+    console.error(`FAIL: evidence retained at ${temp}`);
+  }
 }
