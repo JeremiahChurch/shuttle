@@ -4,6 +4,7 @@
 
 import("//build/config/features.gni")
 import("//build/config/ozone.gni")
+import("//build/config/ui.gni")
 import("//chrome/common/features.gni")
 import("//extensions/buildflags/buildflags.gni")
 
@@ -155,8 +156,11 @@ source_set("impl") {
       "//components/media_device_salt",
       "//components/pref_registry",
       "//components/tab_groups",
-      "//ui/wm",
     ]
+
+    if (use_aura) {
+      deps += [ "//ui/wm" ]
+    }
 
     if (is_mac) {
       deps += [ "//chrome/browser:app_controller_mac" ]
