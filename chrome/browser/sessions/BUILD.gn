@@ -95,9 +95,7 @@ source_set("impl") {
 
   if (is_android) {
     sources += [ "session_restore_android.cc" ]
-    deps += [
-      "//chrome/browser/ui/browser_window:create_browser_window",
-    ]
+    deps += [ "//chrome/browser/ui/browser_window:create_browser_window" ]
   }
 
   if (!is_android) {
@@ -137,6 +135,8 @@ source_set("impl") {
       "//chrome/browser/media/webrtc",
       "//chrome/browser/notifications",
       "//chrome/browser/performance_manager",
+      "//chrome/browser/profiles",
+      "//chrome/browser/profiles:profile_manager",
       "//chrome/browser/profiles/keep_alive",
       "//chrome/browser/ui:browser_init_state",
       "//chrome/browser/ui:browser_manager_service",
@@ -155,6 +155,7 @@ source_set("impl") {
       "//components/media_device_salt",
       "//components/pref_registry",
       "//components/tab_groups",
+      "//ui/wm",
     ]
 
     if (is_mac) {
@@ -182,7 +183,6 @@ if (!is_android) {
 }
 
 if (!is_android) {
-
   if (!is_chromeos_device) {
   }
 }
