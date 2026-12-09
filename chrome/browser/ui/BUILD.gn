@@ -942,7 +942,6 @@ if (!is_android) {
   }
 }
 
-
 source_set("uninstall_browser_prompt") {
   public = [ "uninstall_browser_prompt.h" ]
 }
@@ -1366,7 +1365,6 @@ if (!is_android) {
     }
   }
 
-
   source_set("chrome_pages") {
     public = [ "chrome_pages.h" ]
     public_deps = [
@@ -1459,7 +1457,6 @@ static_library("browser_element_identifiers") {
 }
 
 if (toolkit_views) {
-
   source_set("toolbar_controller_util") {
     sources = [
       "toolbar_controller_util.cc",

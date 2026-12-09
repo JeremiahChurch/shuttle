@@ -36,8 +36,7 @@ if (is_chromeos) {
   source_set("immersive_mode_tester") {
     testonly = true
 
-    sources = [
-    ]
+    sources = []
 
     public_deps = [
       "//base",
@@ -59,9 +58,7 @@ if (is_chromeos) {
 
   source_set("browser_native_widget_factory_chromeos") {
     sources = [ "browser_native_widget_factory_chromeos.cc" ]
-    deps = [
-      ":browser_native_widget_factory",
-    ]
+    deps = [ ":browser_native_widget_factory" ]
   }
 
   source_set("browser_frame_header_chromeos") {
@@ -137,7 +134,6 @@ if (is_chromeos) {
       "//ui/views",
     ]
   }
-
 }
 
 source_set("toolbar_button_provider") {
@@ -871,7 +867,6 @@ source_set("themed_background_impl") {
   ]
 }
 
-
 if (is_win) {
   # Desktop window tree host implementation for Windows.
   source_set("minimize_button_metrics_win") {
@@ -910,9 +905,7 @@ source_set("browser_window_factory") {
   }
 
   if (is_chromeos) {
-    deps += [
-      "//chromeos/components/kiosk",
-    ]
+    deps += [ "//chromeos/components/kiosk" ]
   }
 }
 
@@ -1625,8 +1618,6 @@ source_set("system_menu_model_builder_impl") {
   }
 }
 
-
-
 if (is_linux) {
   if (use_dbus) {
     source_set("dbus_appmenu") {
@@ -1829,7 +1820,6 @@ if (is_linux) {
       "//ui/views",
     ]
   }
-
 }
 
 source_set("opaque_browser_frame_view") {
