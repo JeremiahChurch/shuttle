@@ -71,7 +71,12 @@ Ctrl-Shift-T without sending desktop keystrokes.
 The standalone pruning test exercises the production header without a browser.
 It covers mixed windows with a rejected split half, intact/partial/empty splits,
 empty requested nested groups and splits, original historical ids, preservation
-of unrelated identities, and invalid split cardinality. From `tools/shuttle/`,
+of unrelated identities, and invalid split cardinality.
+
+For builds with allocation-token instrumentation, the runner also links the
+build's C and C++ allocation-token fallback objects. These are Chromium's weak
+runtime fallbacks for standalone binaries without the browser allocator shim;
+the production helper and compile flags remain unchanged. From `tools/shuttle/`,
 with `depot_tools` on `PATH` and an existing synchronized Linux build:
 
 ```sh

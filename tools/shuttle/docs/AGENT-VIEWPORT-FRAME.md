@@ -52,6 +52,8 @@ includes browser chrome and will include it.
 Chromium's normal unit/browser test targets are pruned in this fork. The
 standalone unit test compiles the production geometry header using an existing
 Linux build's compiler, flags, generated headers and geometry library. It
+also links Chromium's allocation-token fallback objects when the build uses
+that instrumentation, preserving the production compile flags. It
 writes only a temporary test object and executable, then removes them. It does
 not build, launch or connect to a browser. From `tools/shuttle/`, with
 `depot_tools` on `PATH`:

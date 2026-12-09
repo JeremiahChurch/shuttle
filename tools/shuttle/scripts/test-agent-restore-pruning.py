@@ -35,6 +35,17 @@ def main():
     # Build scripts may wrap the compiler in a cache. Do not start that cache.
     while Path(flags[0]).name in ("ccache", "sccache"):
         flags.pop(0)
+    # Chromium 159's libc++ and test object use allocation-token entry points.
+    # Keep the production compile flags and link Chromium's own weak fallbacks
+    # for standalone binaries without the browser's allocator shim.
+    allocation_fallbacks = []
+    if "-fsanitize=alloc-token" in flags:
+        allocation_fallbacks = [
+            "obj/build/config/sanitizers/alloc_token_aliases/alloc_token_aliases.o",
+            "obj/build/config/sanitizers/alloc_token_aliases_cxx/alloc_token_aliases_cxx.o",
+        ]
+        if not all((out / name).is_file() for name in allocation_fallbacks):
+            parser.error("build must contain the allocation-token fallback objects")
     with tempfile.TemporaryDirectory(prefix="shuttle-restore-pruning-test-") as temp:
         obj = Path(temp) / "restore_pruning_test.o"
         binary = Path(temp) / "restore_pruning_test"
@@ -58,7 +69,7 @@ def main():
         sysroot = [flag for flag in flags if flag.startswith("--sysroot=")]
         subprocess.run(
             [flags[0], *sysroot, "-fuse-ld=lld", "-nostdlib++",
-             "-Wl,--gc-sections", str(obj),
+             "-Wl,--gc-sections", str(obj), *allocation_fallbacks,
              "obj/buildtools/third_party/libc++/libc++.a",
              "obj/buildtools/third_party/libc++abi/libc++abi.a",
              "-lpthread", "-ldl", "-lm", "-o", str(binary)],
