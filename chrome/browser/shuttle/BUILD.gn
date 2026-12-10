@@ -12,7 +12,6 @@ source_set("shuttle") {
     "agent_restore_data.h",
     "agent_usage.h",
     "home_tab.h",
-    "profile_registry.h",
     "session_manager.h",
     "shuttle_service.h",
     "shuttle_service_factory.h",
@@ -69,6 +68,20 @@ source_set("agent_partition") {
   ]
 }
 
+source_set("native_passkey") {
+  sources = [
+    "native_passkey_controller.cc",
+    "native_passkey_controller.h",
+  ]
+  deps = [
+    ":shuttle",
+    "//crypto",
+    "//extensions/browser",
+    "//extensions/common",
+    "//url",
+  ]
+}
+
 source_set("impl") {
   sources = [
     "agent_browser_sidecar.cc",
@@ -98,6 +111,7 @@ source_set("impl") {
 
   deps = [
     ":agent_partition",
+    ":native_passkey",
     ":shuttle",
     ":switches",
     "//base",

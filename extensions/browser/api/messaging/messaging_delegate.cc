@@ -10,6 +10,12 @@
 
 namespace extensions {
 
+bool MessagingDelegate::AllowObservedMessage(const ChannelEndpoint& source,
+                                             const PortId& port_id,
+                                             const Message& message) {
+  return true;
+}
+
 MessagingDelegate::PolicyPermission
 MessagingDelegate::IsNativeMessagingHostAllowed(
     content::BrowserContext* browser_context,

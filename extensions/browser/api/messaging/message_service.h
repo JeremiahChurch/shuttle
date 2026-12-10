@@ -90,6 +90,10 @@ class MessageService : public BrowserContextKeyedAPI,
                  const PortContext& port_context,
                  bool close_channel,
                  const std::string& error_message) override;
+  bool AllowMessage(content::ChildProcessId process_id,
+                    const PortContext& source,
+                    const PortId& port_id,
+                    const Message& message) override;
   void PostMessage(const PortId& port_id, Message message) override;
   void NotifyResponsePending(const PortId& port_id) override;
 
@@ -138,6 +142,9 @@ class MessageService : public BrowserContextKeyedAPI,
       mojo::PendingAssociatedRemote<extensions::mojom::MessagePort> port,
       mojo::PendingAssociatedReceiver<extensions::mojom::MessagePortHost>
           port_host);
+
+  // Browser-owned native selection must not queue onto a closing channel.
+  bool HasNativePasskeyChannel(const PortId& port_id) const;
 
   // Returns the number of open channels for test.
   size_t GetChannelCountForTest() { return channels_.size(); }

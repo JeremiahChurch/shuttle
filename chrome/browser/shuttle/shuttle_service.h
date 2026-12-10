@@ -35,6 +35,7 @@ class TabGroupId;
 
 namespace shuttle {
 
+class NativePasskeyController;
 class AgentUsageService;
 class AvatarCache;
 class PageToolManager;
@@ -105,7 +106,9 @@ class ShuttleService : public KeyedService {
   // Takes an agent's tab back: it reopens as an ordinary tab.
   void TakeBackTab(content::WebContents* contents);
   std::unique_ptr<content::WebContents> CreateTabForNavigation(
-      const std::string& agent_id, const GURL& url, bool hidden);
+      const std::string& agent_id,
+      const GURL& url,
+      bool hidden);
 
   // Creates a throwaway agent (see ProfileRegistry). Returns its id, or an
   // error (the cap of live throwaway agents is reached).
@@ -149,6 +152,7 @@ class ShuttleService : public KeyedService {
   std::unique_ptr<PageToolManager> page_tools_;
   std::unique_ptr<AgentUsageService> usage_;
   std::unique_ptr<UpdateChecker> updates_;
+  std::unique_ptr<NativePasskeyController> native_passkeys_;
   base::RepeatingTimer throwaway_timer_;
   base::WeakPtrFactory<ShuttleService> weak_factory_{this};
 };

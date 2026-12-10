@@ -31,9 +31,7 @@ struct MessagingEndpoint;
 struct PortContext;
 
 // One side of the communication handled by extensions::MessageService.
-class MessagePort
-    : public mojom::MessagePortHost
-{
+class MessagePort : public mojom::MessagePortHost {
  public:
   // Delegate handling the channel between the port and its host.
   class ChannelDelegate {
@@ -56,6 +54,11 @@ class MessagePort
     // port if the channel isn't pending.
     virtual void PostMessage(const PortId& port_id, Message message) = 0;
 
+    // The endpoint is taken from the bound Mojo receiver, never from JSON.
+    virtual bool AllowMessage(content::ChildProcessId process_id,
+                              const PortContext& source,
+                              const PortId& port_id,
+                              const Message& message);
     virtual void NotifyResponsePending(const PortId& port_id) = 0;
   };
 

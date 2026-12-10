@@ -42,6 +42,8 @@ class SessionCdpFilter
  private:
   // Whether `target_id` is (or belongs to) a tab leased to the session, or
   // was opened by one (`opener_id`; popups are leased right after creation).
+  bool BlockedRoot() const;
+  bool BlockedChild(const std::string* session) const;
   bool Owns(const std::string& target_id, const std::string& opener_id);
   // The error for a Target.sendMessageToTarget whose wrapped command the
   // filter wouldn't let through directly, or "" if it may pass.

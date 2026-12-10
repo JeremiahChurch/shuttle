@@ -156,12 +156,14 @@ const Extension* GetExtensionForNativeAppChannel(
   }
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(source_render_frame_host);
-  if (!web_contents)
+  if (!web_contents) {
     return nullptr;
+  }
   ExtensionWebContentsObserver* extension_web_contents_observer =
       ExtensionWebContentsObserver::GetForWebContents(web_contents);
-  if (!extension_web_contents_observer)
+  if (!extension_web_contents_observer) {
     return nullptr;
+  }
   return extension_web_contents_observer->GetExtensionFromFrame(
       source_render_frame_host, true);
 }
@@ -660,8 +662,9 @@ void MessageService::OpenChannelToExtension(
       messaging_delegate_->MaybeGetTabInfo(source_contents);
 
   std::optional<url::Origin> source_origin;
-  if (source_render_frame_host)
+  if (source_render_frame_host) {
     source_origin = source_render_frame_host->GetLastCommittedOrigin();
+  }
 
   if (source_tab) {
     DCHECK(source_render_frame_host);
@@ -754,19 +757,22 @@ void MessageService::OpenChannelToNativeAppImpl(
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   DCHECK(source_port_id.is_opener);
 
-  if (!source.IsValid())
+  if (!source.IsValid()) {
     return;
+  }
   const Extension* extension = GetExtensionForNativeAppChannel(source);
 
-  if (!extension)
+  if (!extension) {
     return;
+  }
 
   std::unique_ptr<ExtensionMessagePort> opener_port =
       ExtensionMessagePort::CreateForEndpoint(
           weak_factory_.GetWeakPtr(), source_port_id, extension->id(), source,
           std::move(port), std::move(port_host));
-  if (!opener_port->IsValidPort())
+  if (!opener_port->IsValidPort()) {
     return;
+  }
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
     BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
@@ -860,15 +866,17 @@ void MessageService::OpenChannelToTabImpl(
   DCHECK(source_port_id.is_opener);
 
   // RenderFrameHost or the worker thread might be gone.
-  if (!source.IsValid())
+  if (!source.IsValid()) {
     return;
+  }
 
   std::unique_ptr<ExtensionMessagePort> opener_port =
       ExtensionMessagePort::CreateForEndpoint(
           weak_factory_.GetWeakPtr(), source_port_id, extension_id, source,
           std::move(port), std::move(port_host));
-  if (!opener_port->IsValidPort())
+  if (!opener_port->IsValidPort()) {
     return;
+  }
 
   BrowserContext* source_context = source.browser_context();
   DCHECK(
@@ -1206,6 +1214,7 @@ void MessageService::CloseChannelImpl(MessageChannelMap::iterator channel_iter,
                                       const std::string& error_message,
                                       bool notify_other_port) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  messaging_delegate_->ObserveClosedChannel(context_, closing_port_id);
 
   std::unique_ptr<MessageChannel> channel = std::move(channel_iter->second);
   // Remove from map to make sure that it is impossible for CloseChannelImpl to
@@ -1222,6 +1231,18 @@ void MessageService::CloseChannelImpl(MessageChannelMap::iterator channel_iter,
   // Balance the IncrementLazyKeepaliveCount() in OpenChannelImpl.
   channel->opener->DecrementLazyKeepaliveCount(Activity::MESSAGE_PORT);
   channel->receiver->DecrementLazyKeepaliveCount(Activity::MESSAGE_PORT);
+}
+
+bool MessageService::HasNativePasskeyChannel(const PortId& port_id) const {
+  return channels_.contains(port_id.GetChannelId());
+}
+bool MessageService::AllowMessage(content::ChildProcessId process_id,
+                                  const PortContext& source,
+                                  const PortId& port_id,
+                                  const Message& message) {
+  ChannelEndpoint endpoint(context_, process_id, source);
+  return endpoint.IsValid() &&
+         messaging_delegate_->AllowObservedMessage(endpoint, port_id, message);
 }
 
 void MessageService::PostMessage(const PortId& source_port_id,
@@ -1307,8 +1328,9 @@ void MessageService::NotifyResponsePending(const PortId& port_id) {
 
   ChannelId channel_id = port_id.GetChannelId();
   auto it = channels_.find(channel_id);
-  if (it == channels_.end())
+  if (it == channels_.end()) {
     return;
+  }
 
   it->second->receiver->NotifyResponsePending();
 }
@@ -1345,21 +1367,25 @@ bool MessageService::MaybeAddPendingLazyContextOpenChannelTask(
 
   const bool is_event_page = BackgroundInfo::HasLazyBackgroundPage(extension);
   bool is_worker_based = false;
-  if (!is_event_page)
+  if (!is_event_page) {
     is_worker_based = BackgroundInfo::IsServiceWorkerBased(extension);
-  if (!is_worker_based && !is_event_page)
+  }
+  if (!is_worker_based && !is_event_page) {
     return false;
+  }
 
   // If the extension uses spanning incognito mode, make sure we're always
   // using the original profile since that is what the extension processes
   // will use.
-  if (!IncognitoInfo::IsSplitMode(extension))
+  if (!IncognitoInfo::IsSplitMode(extension)) {
     context = ExtensionsBrowserClient::Get()->GetOriginalContext(context);
+  }
 
   const LazyContextId context_id = LazyContextIdFor(context, extension);
   LazyContextTaskQueue* task_queue = context_id.GetTaskQueue();
-  if (!task_queue->ShouldEnqueueTask(context, extension))
+  if (!task_queue->ShouldEnqueueTask(context, extension)) {
     return false;
+  }
 
   ChannelId channel_id = (*params)->receiver_port_id.GetChannelId();
   pending_lazy_context_channels_.emplace(channel_id, context_id);

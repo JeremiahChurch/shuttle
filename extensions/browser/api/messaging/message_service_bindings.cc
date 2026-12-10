@@ -17,6 +17,7 @@
 #include "extensions/browser/api/messaging/channel_endpoint.h"
 #include "extensions/browser/api/messaging/extension_message_port.h"
 #include "extensions/browser/api/messaging/message_service.h"
+#include "extensions/browser/api/messaging/messaging_delegate.h"
 #include "extensions/browser/bad_message.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_util.h"
@@ -530,6 +531,10 @@ void MessageService::OpenChannelToExtension(
     return;
   }
 
+  messaging_delegate_->ObserveOpenedChannel(source, source_port_id,
+                                            info.source_endpoint,
+                                            info.target_id, channel_type,
+                                            channel_name);
   std::unique_ptr<MessagePort> opener_port =
       ExtensionMessagePort::CreateForEndpoint(
           weak_factory_.GetWeakPtr(), source_port_id,

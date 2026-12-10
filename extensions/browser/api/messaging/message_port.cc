@@ -14,6 +14,14 @@
 
 namespace extensions {
 
+bool MessagePort::ChannelDelegate::AllowMessage(
+    content::ChildProcessId process_id,
+    const PortContext& source,
+    const PortId& port_id,
+    const Message& message) {
+  return true;
+}
+
 MessagePort::MessagePort(base::WeakPtr<ChannelDelegate> channel_delegate,
                          const PortId& port_id)
     : weak_channel_delegate_(channel_delegate), port_id_(port_id) {}
@@ -98,6 +106,11 @@ void MessagePort::PostMessage(Message message) {
         message.set_user_gesture(false);
       }
     }
+  }
+  const auto& [process_id, source] = receivers_.current_context();
+  if (!weak_channel_delegate_->AllowMessage(process_id, source, port_id_,
+                                            message)) {
+    return;
   }
   weak_channel_delegate_->PostMessage(port_id_, std::move(message));
 }

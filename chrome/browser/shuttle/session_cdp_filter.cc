@@ -18,6 +18,7 @@
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "chrome/browser/shuttle/native_passkey_controller.h"
 #include "chrome/browser/shuttle/session_manager.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/web_contents.h"
@@ -197,14 +198,14 @@ SessionCdpFilter::~SessionCdpFilter() {
   // The connection ended: tabs it created die with it (allocate-tab tabs and
   // popups stay with the session). Posted: the connection may be closing
   // from inside an agent host's notification.
-  if (!manager_ || created_.empty()) {
+  if (NativePasskeyController::Protected() || !manager_ || created_.empty()) {
     return;
   }
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
-      base::BindOnce(&SessionManager::CloseCreatedTabs, manager_, session_id_,
-                     std::vector<std::string>(created_.begin(),
-                                              created_.end())));
+      base::BindOnce(
+          &SessionManager::CloseCreatedTabs, manager_, session_id_,
+          std::vector<std::string>(created_.begin(), created_.end())));
 }
 
 void SessionCdpFilter::Start(SendCallback to_agent, SendCallback to_client) {
@@ -271,6 +272,29 @@ std::string SessionCdpFilter::WrappedCommandError(
   return std::string();
 }
 
+bool SessionCdpFilter::BlockedRoot() const {
+  if (!NativePasskeyController::Enabled() || !page_connection_) {
+    return false;
+  }
+  auto host = content::DevToolsAgentHost::GetForId(page_target_id_);
+  return !host || host->GetType() != "page" ||
+         host->GetURL().SchemeIs("chrome-extension");
+}
+bool SessionCdpFilter::BlockedChild(const std::string* session) const {
+  if (!NativePasskeyController::Enabled() || !session) {
+    return false;
+  }
+  if (foreign_sessions_.contains(*session)) {
+    return true;
+  }
+  auto it = session_targets_.find(*session);
+  if (it == session_targets_.end()) {
+    return true;
+  }
+  auto host = content::DevToolsAgentHost::GetForId(it->second);
+  return !host || host->GetType() != "page" ||
+         host->GetURL().SchemeIs("chrome-extension");
+}
 bool SessionCdpFilter::Owns(const std::string& target_id,
                             const std::string& opener_id) {
   if (target_id.empty()) {
@@ -289,6 +313,9 @@ bool SessionCdpFilter::Owns(const std::string& target_id,
 }
 
 void SessionCdpFilter::OnClientMessage(std::string message) {
+  if (NativePasskeyController::Protected() || BlockedRoot()) {
+    return;
+  }
   if (manager_) {
     manager_->Touch(session_id_);
   }
@@ -309,15 +336,43 @@ void SessionCdpFilter::OnClientMessage(std::string message) {
     return;
   }
   const std::string* session = dict->FindString("sessionId");
+  if (BlockedChild(session)) {
+    SendError(*id, session, "protected extension context");
+    return;
+  }
   const base::DictValue* params = dict->FindDict("params");
   std::string_view name = *method;
 
+  if (NativePasskeyController::Enabled() &&
+      (name.starts_with("Debugger.") || name.starts_with("DOM.") ||
+       name == "Runtime.callFunctionOn" || name == "Runtime.addBinding" ||
+       name == "Page.addScriptToEvaluateOnNewDocument" ||
+       name == "Page.addScriptToEvaluateOnLoad" ||
+       name == "Page.createIsolatedWorld" ||
+       name == "Page.setDocumentContent" ||
+       name == "Target.sendMessageToTarget" ||
+       name == "Target.attachToBrowserTarget" ||
+       name == "Target.exposeDevToolsProtocol" ||
+       (params &&
+        (params->Find("contextId") || params->Find("executionContextId") ||
+         params->Find("uniqueContextId"))))) {
+    SendError(*id, session, "protected extension context");
+    return;
+  }
   if (name == "Target.getTargets") {
     if (id->is_int()) {
       filter_responses_.insert(id->GetInt());
     }
   } else if (IsTargetIdCommand(name)) {
     std::string target_id = StringParam(params, "targetId");
+    if (NativePasskeyController::Enabled() && !target_id.empty()) {
+      auto host = content::DevToolsAgentHost::GetForId(target_id);
+      if (!host || host->GetType() != "page" ||
+          host->GetURL().SchemeIs("chrome-extension")) {
+        SendError(*id, session, "protected extension target");
+        return;
+      }
+    }
     if (!target_id.empty() && !Owns(target_id, "")) {
       SendError(*id, session,
                 "Shuttle: target " + target_id +
@@ -395,6 +450,15 @@ void SessionCdpFilter::OnClientMessage(std::string message) {
 }
 
 void SessionCdpFilter::OnAgentMessage(std::string message) {
+  if (NativePasskeyController::Protected() || BlockedRoot()) {
+    return;
+  }
+  if (NativePasskeyController::Enabled()) {
+    auto packet = base::JSONReader::ReadDict(message, base::JSON_PARSE_RFC);
+    if (packet && BlockedChild(packet->FindString("sessionId"))) {
+      return;
+    }
+  }
   std::string_view view(message);
   auto from_foreign_session = [&] {
     if (foreign_sessions_.empty()) {
@@ -458,6 +522,19 @@ void SessionCdpFilter::HandleTargetEvent(const std::string& method,
   std::string target_id = StringParam(info, "targetId");
   std::string opener_id = StringParam(info, "openerId");
 
+  if (NativePasskeyController::Enabled() && info &&
+      (base::StartsWith(StringParam(info, "url"), "chrome-extension://") ||
+       StringParam(info, "type") != "page")) {
+    if (method == "Target.attachedToTarget") {
+      const auto child = StringParam(params, "sessionId");
+      if (!child.empty()) {
+        foreign_sessions_.insert(child);
+        SendInternal("Target.detachFromTarget",
+                     base::DictValue().Set("sessionId", child), parent);
+      }
+    }
+    return;
+  }
   if (method == "Target.targetCreated") {
     if (Owns(target_id, opener_id)) {
       visible_.insert(target_id);
@@ -494,6 +571,7 @@ void SessionCdpFilter::HandleTargetEvent(const std::string& method,
     }
     return;
   }
+
   if (method == "Target.attachedToTarget") {
     std::string child = StringParam(params, "sessionId");
     // Nested attachments (frames, workers) belong to their parent target; on
@@ -503,8 +581,7 @@ void SessionCdpFilter::HandleTargetEvent(const std::string& method,
       if (!parent && !page_connection_) {
         visible_.insert(target_id);
       }
-      if (!parent && !child.empty() &&
-          StringParam(info, "type") == "page") {
+      if (!child.empty() && StringParam(info, "type") == "page") {
         session_targets_[child] = target_id;
       }
       to_client_.Run(std::move(raw));
@@ -543,6 +620,12 @@ void SessionCdpFilter::FilterTargetInfos(base::DictValue message) {
     if (base::ListValue* infos = result->FindList("targetInfos")) {
       infos->EraseIf([this](const base::Value& value) {
         const base::DictValue* info = value.GetIfDict();
+        if (NativePasskeyController::Enabled() && info &&
+            (StringParam(info, "type") != "page" ||
+             base::StartsWith(StringParam(info, "url"),
+                              "chrome-extension://"))) {
+          return true;
+        }
         return !info || !Owns(StringParam(info, "targetId"),
                               StringParam(info, "openerId"));
       });
@@ -584,14 +667,14 @@ void SessionCdpFilter::CloseSession(const base::Value& id,
   // Closing the session's tabs detaches this connection's child sessions;
   // answer first.
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(
-                     [](base::WeakPtr<SessionManager> manager,
-                        std::string session_id) {
-                       if (manager) {
-                         manager->Close(session_id);
-                       }
-                     },
-                     manager_, session_id_));
+      FROM_HERE,
+      base::BindOnce(
+          [](base::WeakPtr<SessionManager> manager, std::string session_id) {
+            if (manager) {
+              manager->Close(session_id);
+            }
+          },
+          manager_, session_id_));
 }
 
 void SessionCdpFilter::GetCookies(const base::Value& id,
@@ -638,8 +721,7 @@ void SessionCdpFilter::SetCookies(const base::Value& id,
     std::unique_ptr<net::CanonicalCookie> cookie =
         param ? CookieFromProtocol(*param, &url) : nullptr;
     if (!cookie) {
-      SendError(id, session,
-                "Invalid cookie: " + StringParam(param, "name"));
+      SendError(id, session, "Invalid cookie: " + StringParam(param, "name"));
       return;
     }
     parsed.emplace_back(std::move(cookie), url);
@@ -717,9 +799,9 @@ void SessionCdpFilter::SendError(const base::Value& id,
                                  const std::string& error) {
   base::DictValue message;
   message.Set("id", id.Clone());
-  message.Set("error", base::DictValue()
-                           .Set("code", kServerError)
-                           .Set("message", error));
+  message.Set(
+      "error",
+      base::DictValue().Set("code", kServerError).Set("message", error));
   if (session) {
     message.Set("sessionId", *session);
   }
@@ -748,8 +830,7 @@ void SessionCdpFilter::SendInternal(const std::string& method,
               self->to_agent_.Run(std::move(json));
             }
           },
-          weak_factory_.GetWeakPtr(),
-          base::WriteJson(message).value_or("{}")));
+          weak_factory_.GetWeakPtr(), base::WriteJson(message).value_or("{}")));
 }
 
 }  // namespace shuttle

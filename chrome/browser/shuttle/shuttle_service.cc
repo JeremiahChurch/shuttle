@@ -25,6 +25,7 @@
 #include "chrome/browser/shuttle/agent_usage.h"
 #include "chrome/browser/shuttle/avatar_cache.h"
 #include "chrome/browser/shuttle/mcp_tools.h"
+#include "chrome/browser/shuttle/native_passkey_controller.h"
 #include "chrome/browser/shuttle/page_tools.h"
 #include "chrome/browser/shuttle/profile_registry.h"
 #include "chrome/browser/shuttle/session_cdp_filter.h"
@@ -102,12 +103,11 @@ base::DictValue InitializeResult(const base::DictValue* params) {
   return base::DictValue()
       .Set("protocolVersion", version)
       .Set("capabilities",
-           base::DictValue().Set(
-               "tools", base::DictValue().Set("listChanged", false)))
-      .Set("serverInfo",
-           base::DictValue()
-               .Set("name", "shuttle")
-               .Set("version", version_info::GetVersionNumber()))
+           base::DictValue().Set("tools",
+                                 base::DictValue().Set("listChanged", false)))
+      .Set("serverInfo", base::DictValue()
+                             .Set("name", "shuttle")
+                             .Set("version", version_info::GetVersionNumber()))
       .Set("instructions", kInstructions);
 }
 
@@ -190,6 +190,7 @@ ShuttleService::ShuttleService(Profile* profile)
                                                     profile->GetPath())),
       usage_(std::make_unique<AgentUsageService>(profile)),
       updates_(std::make_unique<UpdateChecker>(profile)) {
+  native_passkeys_ = std::make_unique<NativePasskeyController>(profile, this);
   sessions_->SetSessionClosedCallback(base::BindRepeating(
       &PageToolManager::OnSessionClosed, base::Unretained(page_tools_.get())));
 }
@@ -202,9 +203,27 @@ ShuttleService* ShuttleService::Get(Profile* profile) {
 }
 
 void ShuttleService::HandleMcpRequest(const std::string& host,
-                                          const std::string& body,
-                                          HttpResponseCallback callback) {
+                                      const std::string& body,
+                                      HttpResponseCallback callback) {
   const base::Value null_id;
+  if (NativePasskeyController::Protected()) {
+    std::move(callback).Run(
+        kHttpBadRequest, kJson,
+        ErrorMessage(null_id, kInvalidRequest, "native ceremony protected"));
+    return;
+  }
+  callback = base::BindOnce(
+      [](HttpResponseCallback original, int status, std::string type,
+         std::string body) {
+        if (NativePasskeyController::Protected()) {
+          std::move(original).Run(kHttpBadRequest, kJson,
+                                  ErrorMessage(base::Value(), kInvalidRequest,
+                                               "native ceremony protected"));
+        } else {
+          std::move(original).Run(status, std::move(type), std::move(body));
+        }
+      },
+      std::move(callback));
   std::optional<base::Value> parsed =
       base::JSONReader::Read(body, base::JSON_PARSE_RFC);
   if (!parsed) {
@@ -259,6 +278,14 @@ void ShuttleService::HandleMcpRequest(const std::string& host,
   const std::string* name = params ? params->FindString("name") : nullptr;
   const base::DictValue* arguments =
       params ? params->FindDict("arguments") : nullptr;
+  if (NativePasskeyController::Enabled() && arguments &&
+      arguments->Find("extensions")) {
+    std::move(callback).Run(
+        kHttpBadRequest, kJson,
+        ErrorMessage(*id, kInvalidParams,
+                     "protected extension policy requires operator UI"));
+    return;
+  }
   base::DictValue empty_arguments;
   ToolContext context{this, host};
   if (const std::string working =
@@ -288,16 +315,15 @@ void ShuttleService::HandleMcpRequest(const std::string& host,
   }
   if (!tool && name && PageToolManager::IsPageTool(*name)) {
     // Page tools answer asynchronously (the sidecar round trip).
-    page_tools_->Call(
-        *name, context, arguments ? *arguments : empty_arguments,
-        base::BindOnce(
-            [](base::Value id, HttpResponseCallback callback,
-               ToolResult result) {
-              std::move(callback).Run(
-                  kHttpOk, kJson,
-                  ResultMessage(id, std::move(result).ToValue()));
-            },
-            id->Clone(), std::move(callback)));
+    page_tools_->Call(*name, context, arguments ? *arguments : empty_arguments,
+                      base::BindOnce(
+                          [](base::Value id, HttpResponseCallback callback,
+                             ToolResult result) {
+                            std::move(callback).Run(
+                                kHttpOk, kJson,
+                                ResultMessage(id, std::move(result).ToValue()));
+                          },
+                          id->Clone(), std::move(callback)));
     return;
   }
   if (!tool) {
@@ -307,15 +333,14 @@ void ShuttleService::HandleMcpRequest(const std::string& host,
                      base::StrCat({"Unknown tool: ", name ? *name : ""})));
     return;
   }
-  tool->run(context, arguments ? *arguments : empty_arguments,
-            base::BindOnce(
-                [](base::Value id, HttpResponseCallback callback,
-                   ToolResult result) {
-                  std::move(callback).Run(
-                      kHttpOk, kJson,
-                      ResultMessage(id, std::move(result).ToValue()));
-                },
-                id->Clone(), std::move(callback)));
+  tool->run(
+      context, arguments ? *arguments : empty_arguments,
+      base::BindOnce(
+          [](base::Value id, HttpResponseCallback callback, ToolResult result) {
+            std::move(callback).Run(
+                kHttpOk, kJson, ResultMessage(id, std::move(result).ToValue()));
+          },
+          id->Clone(), std::move(callback)));
 }
 
 base::expected<std::string, std::string> ShuttleService::CreateThrowawayAgent(
@@ -404,8 +429,7 @@ void ShuttleService::CheckThrowaways() {
   }
 }
 
-std::vector<ShuttleService::AgentSummary> ShuttleService::ListAgents()
-    const {
+std::vector<ShuttleService::AgentSummary> ShuttleService::ListAgents() const {
   std::vector<AgentSummary> agents;
   for (const ProfileRegistry::Entry& entry : profiles_->List()) {
     agents.push_back(
@@ -431,8 +455,7 @@ void ShuttleService::CloseAgentSessions(const std::string& agent_id) {
   sessions_->CloseProfileSessions(agent_id);
 }
 
-std::string ShuttleService::AgentOfTab(
-    content::WebContents* contents) const {
+std::string ShuttleService::AgentOfTab(content::WebContents* contents) const {
   // A window with no active tab (closing) passes null.
   return contents ? sessions_->AgentOf(contents) : std::string();
 }
@@ -458,8 +481,7 @@ gfx::ImageSkia ShuttleService::AvatarOfGroup(
   return agent_id.empty() ? gfx::ImageSkia() : avatars_->Get(agent_id);
 }
 
-std::string ShuttleService::TouchSessionOf(
-    const base::DictValue& arguments) {
+std::string ShuttleService::TouchSessionOf(const base::DictValue& arguments) {
   std::string working;
   if (const std::string* target_id = arguments.FindString("targetId")) {
     if (content::WebContents* contents = SessionManager::FindTab(*target_id)) {
@@ -477,7 +499,7 @@ std::string ShuttleService::TouchSessionOf(
 }
 
 void ShuttleService::HandTabToAgent(content::WebContents* contents,
-                                        const std::string& agent_id) {
+                                    const std::string& agent_id) {
   sessions_->HandTabToAgent(contents, agent_id);
 }
 
@@ -486,11 +508,14 @@ void ShuttleService::TakeBackTab(content::WebContents* contents) {
 }
 
 std::unique_ptr<content::WebContents> ShuttleService::CreateTabForNavigation(
-    const std::string& agent_id, const GURL& url, bool hidden) {
+    const std::string& agent_id,
+    const GURL& url,
+    bool hidden) {
   return sessions_->CreateTabForNavigation(agent_id, url, hidden);
 }
 
 void ShuttleService::Shutdown() {
+  native_passkeys_.reset();
   // Cookies set shortly before exit are otherwise lost (seen in the
   // partition spike with Browser.close).
   throwaway_timer_.Stop();
@@ -501,7 +526,7 @@ void ShuttleService::Shutdown() {
 
 std::unique_ptr<content::DevToolsManagerDelegate::ConnectionFilter>
 ShuttleService::CreateConnectionFilter(const std::string& session_id,
-                                           const std::string& target_id) {
+                                       const std::string& target_id) {
   if (!session_id.empty()) {
     if (!sessions_->Get(session_id)) {
       return nullptr;
@@ -509,6 +534,16 @@ ShuttleService::CreateConnectionFilter(const std::string& session_id,
     return std::make_unique<SessionCdpFilter>(sessions_->GetWeakPtr(),
                                               session_id,
                                               /*page_connection=*/false);
+  }
+  if (NativePasskeyController::Enabled() && !target_id.empty()) {
+    auto host = content::DevToolsAgentHost::GetForId(target_id);
+    if (!host || host->GetType() != "page" ||
+        host->GetURL().SchemeIs("chrome-extension")) {
+      // nullptr means an unfiltered trusted connection in the handler. Return
+      // a denying filter even for extension targets without an agent tab.
+      return std::make_unique<SessionCdpFilter>(sessions_->GetWeakPtr(), "",
+                                                true, target_id);
+    }
   }
   content::WebContents* contents = SessionManager::FindTab(target_id);
   std::string owner = contents ? SessionManager::SessionOf(contents) : "";

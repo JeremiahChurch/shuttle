@@ -28,6 +28,17 @@ class ChromeMessagingDelegate : public MessagingDelegate {
   ~ChromeMessagingDelegate() override;
 
   // MessagingDelegate:
+  void ObserveOpenedChannel(const ChannelEndpoint& source,
+                            const PortId& port_id,
+                            const MessagingEndpoint& sender,
+                            const ExtensionId& target,
+                            mojom::ChannelType channel_type,
+                            const std::string& name) override;
+  void ObserveClosedChannel(content::BrowserContext* context,
+                            const PortId& port_id) override;
+  bool AllowObservedMessage(const ChannelEndpoint& source,
+                            const PortId& port_id,
+                            const Message& message) override;
   PolicyPermission IsNativeMessagingHostAllowed(
       content::BrowserContext* browser_context,
       const std::string& native_host_name) override;
