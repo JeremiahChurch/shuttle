@@ -244,7 +244,7 @@ void NativePasskeyController::VerifyAdapter() {
             }
             const auto digest =
                 base::HexEncodeLower(crypto::hash::Sha256(source));
-            return digest == (fixture ? "14af20ac16a7b5aba2558712c21850161b394c2e9aedec346633bddb1d646023"
+            return digest == (fixture ? "e324b979066f45b71f73f7ce1cbec23c6a7f0ed75dd5db02db4569d8f2aba83b"
                 : version == "8.12.44.33"
                     ? "370e3179223a94e744bdce20355d2d76b52e083708fac490e126c361455b3b83"
                     : "4317acb43cc55051cd419d6dd4ede0a2c1dd9eae94a8cb28a4ee0431f7f2a6cd");
@@ -309,8 +309,8 @@ void NativePasskeyController::ArmSigningGate() {
   worker_ = workers.front();
   const bool fixture = base::CommandLine::ForCurrentProcess()->HasSwitch("shuttle-native-passkey-fixture");
   if (fixture) {
-    caller_line_ = 63; caller_column_ = 49; caller_end_column_ = 73;
-    gate_line_ = 61; gate_column_ = 36; gate_end_column_ = 43;
+    caller_line_ = 64; caller_column_ = 49; caller_end_column_ = 73;
+    gate_line_ = 62; gate_column_ = 36; gate_end_column_ = 43;
   } else if (Version() == "8.12.44.33") {
     caller_line_ = 87; caller_column_ = 628894; caller_end_column_ = 628973;
     gate_line_ = 33; gate_column_ = 75841; gate_end_column_ = 75908;
@@ -687,13 +687,22 @@ bool NativePasskeyController::Observe(const extensions::ChannelEndpoint& source,
     return true;
   }
   if (operation == "uso-configuration" && channel.uso &&
-      request_it != requests_.end() && !request_it->second.consumed &&
+      request_it != requests_.end() &&
       !request_it->second.cancelled) {
     const auto* data = envelope->FindDict("data");
     if (envelope->size() != 2 || !data || data->size() != 1 ||
         !data->FindBool("isFirstRender").has_value()) {
       Invalidate();
       return false;
+    }
+    if (request_it->second.consumed) {
+      if (frame != request_it->second.notification.AsRenderFrameHostIfValid()) {
+        return false;
+      }
+      // Stock refreshes its pending UI after selection. This reply is display
+      // only: it can never refresh eligibility or extend the signing lease.
+      channel.pending = "uso-presentation";
+      return true;
     }
     // Bind freshness when the query is sent, never when its reply arrives.
     channel.generation = ++request_it->second.candidate_generation;

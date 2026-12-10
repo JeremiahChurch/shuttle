@@ -94,7 +94,7 @@ def check(mode):
             return
         assert ready['status'] == 'ready', ready
         request = {'operation':'inspect','agent':'native-passkey-test','session':session,'target':tab}
-        fixture_mode = mode if mode in ['two','hidden-two','missing-id','wrong-id','conditional-entry','autofill','pending','fill-state','error','auto-sign','forged','alternate','settings-mutation','unknown-action','conditional','wrong-signing-route','double-sign','legacy-sign','expired-action','out-of-order','items-update','accounts-update','lock-update','null-result','malformed-row','expired-signing','disconnect-signing','filtered-request'] else 'one'
+        fixture_mode = mode if mode in ['two','hidden-two','missing-id','wrong-id','conditional-entry','autofill','pending','fill-state','error','auto-sign','forged','alternate','settings-mutation','unknown-action','conditional','wrong-signing-route','double-sign','legacy-sign','expired-action','out-of-order','items-update','accounts-update','lock-update','null-result','malformed-row','expired-signing','disconnect-signing','filtered-request','post-selection-refresh'] else 'one'
         if mode == 'broker-wrong-id': fixture_mode = 'wrong-id'
         cdp.evaluate(attached, 'window.postMessage({nativePrototypeFixture:'+json.dumps(fixture_mode)+'},"*")')
         metadata = {}
@@ -239,6 +239,14 @@ def check(mode):
             if cdp.evaluate(attached, 'document.documentElement.dataset.fixtureSelected') == '1': break
             time.sleep(.1)
         assert cdp.evaluate(attached, 'document.documentElement.dataset.fixtureSelected') == '1', 'action never crossed guarded synthetic signing boundary'
+        if mode == 'post-selection-refresh':
+            for _ in range(30):
+                if cdp.evaluate(attached, 'document.documentElement.dataset.fixtureRefreshed') == '1': break
+                time.sleep(.1)
+            assert cdp.evaluate(attached, 'document.documentElement.dataset.fixtureRefreshed') == '1', 'stock presentation refresh was denied'
+            assert private(request)['status'] != 'ok'
+            assert private(approve)['status'] != 'approved'
+
     finally:
         if cdp:
             try: cdp.close()
@@ -249,7 +257,7 @@ def check(mode):
         parent.close(); log.close()
 
 results = []
-for mode in a.case or ['inspect','approve','broker','replay','concurrent','forged','alternate','settings-mutation','unknown-action','two','hidden-two','missing-id','wrong-id','conditional-entry','autofill','pending','fill-state','error','auto-sign','conditional','wrong-owner','wrong-tuple','wrong-handle','navigation','cancel','overlap','version','structured','bad-pin','wrong-signing-route','double-sign','legacy-sign','expired-action','worker-stop','prompt-navigation','lane-control','broker-wrong-id','out-of-order','items-update','accounts-update','lock-update','null-result','malformed-row','expired-signing','disconnect-signing','filtered-request']:
+for mode in a.case or ['inspect','approve','broker','replay','concurrent','forged','alternate','settings-mutation','unknown-action','two','hidden-two','missing-id','wrong-id','conditional-entry','autofill','pending','fill-state','error','auto-sign','conditional','wrong-owner','wrong-tuple','wrong-handle','navigation','cancel','overlap','version','structured','bad-pin','wrong-signing-route','double-sign','legacy-sign','expired-action','worker-stop','prompt-navigation','lane-control','broker-wrong-id','out-of-order','items-update','accounts-update','lock-update','null-result','malformed-row','expired-signing','disconnect-signing','filtered-request','post-selection-refresh']:
     try:
         check(mode); results.append({'case':mode,'ok':True}); print('PASS', mode, flush=True)
     except Exception as e:

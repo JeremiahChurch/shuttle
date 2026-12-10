@@ -17,3 +17,10 @@ if (mode === 'expired-action') {
 }
 
 if (mode === 'out-of-order') chrome.runtime.sendMessage({name: 'uso-configuration', data: {isFirstRender: false}}, () => {void chrome.runtime.lastError;});
+
+chrome.runtime.onMessage.addListener(message => {
+  if (message.fixtureRefresh) chrome.runtime.sendMessage({name: 'uso-configuration', data: {isFirstRender: false}}, response => {
+    void chrome.runtime.lastError;
+    if (response?.type === 'Success') parent.postMessage({fixturePresentationReady: true}, '*');
+  });
+});

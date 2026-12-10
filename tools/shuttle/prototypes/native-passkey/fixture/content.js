@@ -13,3 +13,8 @@ chrome.runtime.onMessage.addListener(message => {
   }
   if (message.fixtureSelected) document.documentElement.dataset.fixtureSelected = String(message.fixtureSelected);
 });
+
+window.addEventListener('message', event => {
+  if (event.origin === 'chrome-extension://aeblfdkhhhdcdjpifhhbdiojplfjncoa' && event.data?.fixturePresentationReady)
+    document.documentElement.dataset.fixtureRefreshed = '1';
+});

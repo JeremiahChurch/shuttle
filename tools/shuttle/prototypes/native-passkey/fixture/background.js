@@ -43,6 +43,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message.name === 'uso-click-entry' && sender.tab) {
     const state = requests.get(sender.tab.id);
     if (state && message.data.type === 'passkey') {
+      if (state.mode === 'post-selection-refresh') chrome.tabs.sendMessage(sender.tab.id, {fixtureRefresh: true});
       if (state.mode === 'wrong-signing-route') fixtureSigningBoundary();
       if (state.mode === 'expired-signing' || state.mode === 'disconnect-signing')
         setTimeout(() => fixtureAuthorizedAction(state, sender.tab.id), state.mode === 'expired-signing' ? 10500 : 300);
