@@ -7,5 +7,5 @@ if a.destination.exists():p.error('fixture destination must be new')
 shutil.copytree(Path(__file__).parent/'fixture',a.destination)
 (a.destination/'background').mkdir()
 shutil.move(a.destination/'background.js',a.destination/'background/background.js')
-manifest={'manifest_version':3,'name':'Native passkey synthetic fixture','version':a.version,'key':json.loads(a.source_manifest.read_text())['key'],'permissions':['tabs'],'background':{'service_worker':'background/background.js'},'content_scripts':[{'matches':['https://www.webauthn.me/*','https://example.com/*'],'all_frames':True,'js':['content.js'],'run_at':'document_idle'}],'web_accessible_resources':[{'resources':['inline/notification/*'],'matches':['https://www.webauthn.me/*']} ]}
+manifest={'manifest_version':3,'name':'Native passkey synthetic fixture','version':a.version,'key':json.loads(a.source_manifest.read_text())['key'],'permissions':['tabs'],'background':{'service_worker':'background/background.js'},'content_scripts':[{'matches':['https://www.webauthn.me/*','https://example.com/*'],'all_frames':True,'js':['content.js'],'run_at':'document_idle'}],'web_accessible_resources':[{'resources':['inline/notification/*','inline/universal-sign-on/*'],'matches':['https://www.webauthn.me/*']} ]}
 (a.destination/'manifest.json').write_text(json.dumps(manifest))

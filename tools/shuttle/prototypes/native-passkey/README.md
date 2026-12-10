@@ -1,25 +1,38 @@
-# Stock native passkey inspection prototype
+# Stock Universal Sign On broker preview
 
-The Chromium 159 port is deliberately unable to approve real passkeys. It
-accepts the pinned stock 1Password background hash, not the modified adapter.
-`prepare_extension.py SOURCE DESTINATION` copies all extension files unchanged.
-The synthetic fixture remains separate and cannot sign any credential.
+The separate browser build observes authenticated stock USO entry lists and
+sends an exact-entry action under a private one-use permit. It retains the
+complete passkey count and account/vault/item tuple. A browser-owned breakpoint
+at the pinned stock webAuthnLogin wrapper stops signing before authorization.
+A matching USO caller and live document/worker checks allow one resume.
 
-The inherited Unix socket, request ownership, document and origin binding,
-expiry, replay checks, audit ordering in vaultwire, and lane access guards are
-retained from the shop prototype. The browser blocks real `get-credential`
-requests before the stock handler runs and reports
-`stock_signing_gate_unavailable`. Real approval returns that refusal too.
-No passkey, username, assertion or private key is needed for this negative test.
+Only an explicit top-level required request, exact HTTPS relying-party host,
+and one complete matching passkey are supported. Conditional, legacy, pending,
+continuation and unknown states refuse. No vendor extension bytes are edited.
+Unknown versions or source/caller locations refuse. The default broker command
+inspects only; a separate explicit approval records authorization first.
 
-Stock Universal Sign On can call its signing helper before it emits a prompt.
-The legacy prompt exposes no immutable item identity or full candidate total.
-A prompt selection permit therefore cannot preserve the shop design's safety
-checks. No claim is made that every possible browser-only implementation is
-impossible. A reviewed gate below every stock signing route and a trusted
-metadata projection would be needed before enabling real requests.
+Run the credential-free browser fixtures with:
 
-`--shuttle-native-passkey-fixture` enables only the exact credential-free
-fixture. Its approval tests establish port and permit behavior, never native
-1Password signing or server authentication. Never deploy this prototype or
-replace a running browser with it. Use a separate profile and loopback port.
+```sh
+python3 tools/shuttle/prototypes/native-passkey/prepare_fixture.py \
+  /path/to/stock/manifest.json /path/to/new-fixture
+python3 tools/shuttle/prototypes/native-passkey/browser_test.py \
+  --browser /path/to/separate-browser --fixture /path/to/new-fixture \
+  --vaultwirectl /path/to/dogfoodfake-vaultwirectl --output /path/to/new-results
+```
+
+The fixture has no WebAuthn implementation, key or credential. Its synthetic
+signing boundary only returns a constant. Tests distinguish action delivery
+from crossing that guarded boundary. The fixture switch accepts only the exact
+synthetic background pin and must never be used for a native trial.
+
+Keep the broker process, inherited Unix sequenced socket, grants, backend and
+browser-wide debugging outside untrusted lanes. This preview does not sandbox a
+same-user shell. Trusted browser debugging must not disable or resume its
+signing guard. A refused pause remains attached until owned process exit.
+
+The separately prepared native operator trial must join current grant/item
+approval, a consumed stock signing lease, and WebAuthn.io server verification.
+Fixture success is not proof of native authentication. Installation is a later
+operator action after that disposable trial succeeds.

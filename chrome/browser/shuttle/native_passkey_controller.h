@@ -14,7 +14,12 @@
 #include "base/timer/timer.h"
 #include "base/values.h"
 #include "content/public/browser/weak_document_ptr.h"
+#include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/devtools_agent_host_client.h"
+#include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/devtools_agent_host_client.h"
 #include "extensions/common/api/messaging/port_id.h"
+#include "extensions/browser/service_worker/worker_id.h"
 #include "extensions/common/mojom/message_port.mojom-shared.h"
 
 class Profile;
@@ -33,6 +38,7 @@ struct MessagingEndpoint;
 namespace shuttle {
 class ShuttleService;
 class CeremonyObserver;
+class NativePasskeyGateClient;
 
 // Prototype only. The sole transport is a connected inherited AF_UNIX
 // SOCK_SEQPACKET descriptor. No HTTP, MCP, CDP or JavaScript entry point.
@@ -50,6 +56,9 @@ class NativePasskeyController {
               const std::string& name);
   static bool Enabled();
   static bool Protected();
+  void DispatchProtocolMessage(content::DevToolsAgentHost* host,
+                               base::span<const uint8_t> message);
+  void AgentHostClosed(content::DevToolsAgentHost* host);
   void Closed(const extensions::PortId& port);
   bool Observe(const extensions::ChannelEndpoint& source,
                const extensions::PortId& port,
@@ -58,28 +67,51 @@ class NativePasskeyController {
  private:
   struct Channel {
     content::WeakDocumentPtr document;
-    bool notification = false;
+    bool uso = false;
+    std::string pending;
+    uint64_t generation = 0;
     bool inventory_ui = false;
-    bool inventory_pending = false;
-    base::TimeTicks inventory_expires{};
   };
   struct Request {
     content::WeakDocumentPtr document;
     content::WeakDocumentPtr notification;
     std::string agent, session, origin, rp_id, handle;
-    extensions::PortId prompt_port;
     base::ListValue candidates;
     base::TimeTicks expires;
-    bool stock_gate_unavailable = false;
+    base::DictValue action;
+    uint64_t candidate_generation = 0;
+    base::TimeTicks permit_expires;
+    bool permit = false;
+    bool delivery_pending = false;
+    bool signing_pending = false;
+    base::TimeTicks signing_expires;
     bool supported = false;
-    bool locked = false;
-    bool ambiguous = false;
     extensions::PortId request_port;
     bool consumed = false;
     bool cancelled = false;
     std::unique_ptr<CeremonyObserver> observer;
   };
   void Poll();
+  bool WorkerAlive() const;
+  void Invalidate();
+  void Reply(base::DictValue result);
+  std::optional<extensions::WorkerId> worker_;
+  std::unique_ptr<NativePasskeyGateClient> gate_client_;
+  void ArmSigningGate();
+  void GateCommand(int id, const std::string& method, base::DictValue params);
+  bool SigningAuthorized();
+  bool AuthorizedCaller(const base::DictValue& params) const;
+  scoped_refptr<content::DevToolsAgentHost> gate_host_;
+  bool gate_ready_ = false;
+  bool gate_paused_ = false;
+  bool gate_resumed_ = false;
+  std::string gate_script_, gate_breakpoint_;
+  int gate_line_ = -1, gate_column_ = -1, gate_end_column_ = -1;
+  int caller_line_ = -1, caller_column_ = -1, caller_end_column_ = -1;
+  bool invalid_ = false;
+  bool ceremony_started_ = false;
+  std::unique_ptr<NativePasskeyGateClient> action_client_;
+  scoped_refptr<content::DevToolsAgentHost> action_host_;
   void Navigation(const std::string& target,
                   content::NavigationHandle* navigation);
   base::DictValue Approve(const base::DictValue& arguments);
