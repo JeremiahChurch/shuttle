@@ -121,6 +121,7 @@ const geometry = await ev(`
   q('.agent[data-agent=${P}steve] .open-tab').click(); await wait(300);
   const sizes = [];
   for (const count of [0, 1, 5, 30, 0]) {
+    app.openError_ = count === 5 ? 'Fixture error '.repeat(30) : '';
     app.suggestions_ = Array.from({length: count}, (_, i) => ({
       contents: 'Suggestion ' + i, description: 'Local fixture',
       url: 'https://example.test/' + i,

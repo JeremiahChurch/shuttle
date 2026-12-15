@@ -602,6 +602,11 @@ cr-dialog [slot=body] {
   scrollbar-gutter: stable;
 }
 
+#openError {
+  height: 2lh;
+  overflow-y: auto;
+}
+
 .address-suggestion {
   background: transparent;
   border: none;
