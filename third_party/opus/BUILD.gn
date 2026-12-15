@@ -213,8 +213,6 @@ static_library("opus") {
     "src/celt/entdec.h",
     "src/celt/entenc.c",
     "src/celt/entenc.h",
-    "src/celt/fixed_debug.h",
-    "src/celt/fixed_generic.h",
     "src/celt/float_cast.h",
     "src/celt/kiss_fft.c",
     "src/celt/kiss_fft.h",
@@ -235,7 +233,6 @@ static_library("opus") {
     "src/celt/rate.c",
     "src/celt/rate.h",
     "src/celt/stack_alloc.h",
-    "src/celt/static_modes_fixed.h",
     "src/celt/static_modes_float.h",
     "src/celt/vq.c",
     "src/celt/vq.h",
@@ -361,7 +358,6 @@ static_library("opus") {
     "src/src/opus_projection_decoder.c",
     "src/src/opus_projection_encoder.c",
     "src/src/repacketizer.c",
-    "src/src/tansig_table.h",
   ]
 
   # Silk floating-point
@@ -441,11 +437,6 @@ static_library("opus") {
   if (use_opus_arm_optimization) {
     sources += [
       "src/celt/arm/celt_neon_intr.c",
-      "src/celt/arm/fixed_arm64.h",
-      "src/celt/arm/fixed_armv4.h",
-      "src/celt/arm/fixed_armv5e.h",
-      "src/celt/arm/kiss_fft_armv4.h",
-      "src/celt/arm/kiss_fft_armv5e.h",
       "src/celt/arm/pitch_arm.h",
       "src/celt/arm/pitch_neon_intr.c",
       "src/silk/arm/LPC_inv_pred_gain_arm.h",
@@ -454,19 +445,15 @@ static_library("opus") {
       "src/silk/arm/NSQ_del_dec_neon_intr.c",
       "src/silk/arm/NSQ_neon.c",
       "src/silk/arm/NSQ_neon.h",
-      "src/silk/arm/SigProc_FIX_armv4.h",
-      "src/silk/arm/SigProc_FIX_armv5e.h",
       "src/silk/arm/biquad_alt_arm.h",
       "src/silk/arm/biquad_alt_neon_intr.c",
       "src/silk/arm/macros_arm64.h",
-      "src/silk/arm/macros_armv4.h",
-      "src/silk/arm/macros_armv5e.h",
     ]
   }
 }
 
 executable("opus_compare") {
-  sources = [ "src/src/opus_compare.c" ]
+  sources = []
 
   configs -= [ "//build/config/compiler:chromium_code" ]
   configs += [
@@ -481,7 +468,7 @@ executable("opus_compare") {
 }
 
 executable("opus_demo") {
-  sources = [ "src/src/opus_demo.c" ]
+  sources = []
 
   configs -= [ "//build/config/compiler:chromium_code" ]
   configs += [

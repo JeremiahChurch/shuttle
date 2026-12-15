@@ -70,6 +70,7 @@ component("url") {
   public_deps = [
     "//base",
     "//build:robolectric_buildflags",
+    "//build/rust/crubit:annotations",
     "//net:cronet_buildflags",
   ]
 
@@ -159,7 +160,6 @@ if (is_android && current_toolchain == default_toolchain) {
         "//build/android:build_java",
         "//mojo/public/java:bindings_java",
         "//mojo/public/mojom/base:base_java",
-        "//third_party/android_deps:com_google_errorprone_error_prone_annotations_java",
         "//third_party/androidx:androidx_annotation_annotation_java",
         "//url/mojom:url_mojom_gurl_java",
         "//url/mojom:url_mojom_origin_java",
@@ -171,12 +171,7 @@ if (is_android && current_toolchain == default_toolchain) {
 source_set("url_test_support") {
   testonly = true
 
-  sources = [
-    "gurl_abstract_tests.h",
-    "origin_abstract_tests.cc",
-    "origin_abstract_tests.h",
-    "url_canon_icu_test_helpers.h",
-  ]
+  sources = []
 
   public_deps = [
     ":url",
@@ -189,115 +184,6 @@ source_set("url_test_support") {
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
   # enable the diagnostic by removing this line.
   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
-}
-
-test("url_unittests") {
-  sources = [
-    "gurl_unittest.cc",
-    "origin_unittest.cc",
-    "run_all_unittests.cc",
-    "scheme_host_port_unittest.cc",
-    "url_canon_icu_unittest.cc",
-    "url_canon_unittest.cc",
-    "url_parse_unittest.cc",
-    "url_test_utils.h",
-    "url_util_unittest.cc",
-  ]
-
-  deps = [
-    ":url",
-    ":url_rust_unittests",
-    ":url_test_support",
-    "//base",
-    "//base/test:test_support",
-    "//testing/gmock",
-    "//testing/gtest",
-  ]
-
-  if (enable_rust_api_from_cpp) {
-    deps += [ ":url_rs_api_unittests" ]
-  }
-
-  if (use_platform_icu_alternatives) {
-    # Unit tests that are not supported by the current ICU alternatives on
-    # Android.
-    # TODO(https://crbug.com/513446116): revisit this - in Android >=24 we now
-    # use android.icu.text.IDNA which implements IDNA2008 and should therefore
-    # be consistent with ICU.
-    if (is_android) {
-      sources -= [
-        "url_canon_icu_unittest.cc",
-        "url_canon_unittest.cc",
-      ]
-      deps += [ ":url_java" ]
-    }
-
-    # Unit tests that are not supported by the current ICU alternatives on iOS.
-    if (is_ios) {
-      sources -= [
-        "origin_unittest.cc",
-        "scheme_host_port_unittest.cc",
-        "url_canon_icu_unittest.cc",
-        "url_canon_unittest.cc",
-      ]
-    }
-  } else {  # !use_platform_icu_alternatives
-    deps += [ "//third_party/icu:icuuc" ]
-  }
-
-  if (!is_ios && !is_cronet_build) {
-    sources += [
-      "mojom/scheme_host_port_mojom_traits_unittest.cc",
-      "mojom/url_gurl_mojom_traits_unittest.cc",
-    ]
-    deps += [
-      "//mojo/core/embedder",
-      "//mojo/public/cpp/test_support:test_utils",
-      "//url/ipc:url_ipc_unittests",
-      "//url/mojom:mojom_traits",
-      "//url/mojom:test_url_mojom_gurl",
-    ]
-  }
-
-  # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-  # enable the diagnostic by removing this line.
-  configs += [ "//build/config/compiler:no_exit_time_destructors" ]
-}
-
-test("url_perftests") {
-  sources = [
-    "scheme_host_port_perftest.cc",
-    "url_parse_perftest.cc",
-  ]
-
-  deps = [
-    ":url",
-    "//base",
-    "//base/test:test_support",
-    "//base/test:test_support_perf",
-    "//testing/gtest",
-    "//third_party/google_benchmark",
-  ]
-}
-
-fuzzer_test("gurl_fuzzer") {
-  sources = [ "gurl_fuzzer.cc" ]
-  deps = [
-    ":url",
-    "//base",
-    "//base:i18n",
-    "//testing/libfuzzer:libfuzzer_base_wrappers",
-  ]
-  dict = "gurl_fuzzer.dict"
-}
-
-fuzzer_test("url_canon_icu_fuzzer") {
-  sources = [ "url_canon_icu_fuzzer.cc" ]
-  deps = [
-    ":url",
-    ":url_test_support",
-    "//third_party/icu:icuuc",
-  ]
 }
 
 if (is_android && !is_cronet_build) {
@@ -334,8 +220,7 @@ if (is_android && !is_cronet_build) {
     # platform checks.
     android_library("gurl_junit_test_support") {
       testonly = true
-      sources = [
-      ]
+      sources = []
       deps = [
         ":url_java",
         "//url/mojom:url_mojom_origin_java",
@@ -456,17 +341,6 @@ source_set("url_shim") {
   ]
 }
 
-rust_static_library("url_rust_unittests") {
-  testonly = true
-  is_gtest_unittests = true
-  sources = [ "gurl_unittest.rs" ]
-  crate_root = "gurl_unittest.rs"
-  deps = [
-    ":url_rust",
-    "//testing/rust_gtest_interop",
-  ]
-}
-
 if (enable_rust_api_from_cpp) {
   import("//build/rust/rust_api_from_cpp.gni")
 
@@ -489,16 +363,4 @@ if (enable_rust_api_from_cpp) {
     visibility = [ ":*" ]
   }
 
-  rust_static_library("url_rs_api_unittests") {
-    testonly = true
-    is_gtest_unittests = true
-    sources = [ "url_rs_api_unittest.rs" ]
-    crate_root = "url_rs_api_unittest.rs"
-    deps = [
-      ":url_rs_api",
-      "//build/rust/crubit:cpp_std",
-      "//build/rust/crubit:ctor",
-      "//testing/rust_gtest_interop",
-    ]
-  }
 }

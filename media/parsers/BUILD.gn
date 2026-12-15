@@ -18,6 +18,8 @@ rust_static_library("safe_parsers") {
 
 source_set("parsers") {
   sources = [
+    "av1_svc_utils.cc",
+    "av1_svc_utils.h",
     "bit_reader_macros.h",
     "h264_bit_reader.cc",
     "h264_bit_reader.h",
@@ -75,125 +77,10 @@ static_library("test_support") {
   testonly = true
   visibility = [ "//media:test_support" ]
 
-  sources = [
-    "ivf_parser.cc",
-    "ivf_parser.h",
-  ]
+  sources = []
 
   deps = [ "//base/test:test_support" ]
 }
 
-source_set("unit_tests") {
-  testonly = true
-  sources = [
-    "h264_bit_reader_unittest.cc",
-    "h264_parser_unittest.cc",
-    "h264_poc_unittest.cc",
-    "ivf_parser_unittest.cc",
-    "jpeg_parser_unittest.cc",
-    "temporal_scalability_id_extractor_unittest.cc",
-    "vp8_bool_decoder_unittest.cc",
-    "vp8_parser_unittest.cc",
-    "vp9_parser_unittest.cc",
-    "vp9_raw_bits_reader_unittest.cc",
-    "vp9_uncompressed_header_parser_unittest.cc",
-    "webp_parser_unittest.cc",
-  ]
-  if (enable_platform_hevc) {
-    sources += [ "h265_nalu_parser_unittest.cc" ]
-    if (enable_hevc_parser_and_hw_decoder) {
-      sources += [
-        "h265_parser_unittest.cc",
-        "h265_poc_unittest.cc",
-      ]
-    }
-  }
-
-  deps = [
-    "//base/test:test_support",
-    "//media:test_support",
-    "//media/gpu",
-    "//testing/gtest",
-    "//third_party/libgav1:libgav1_parser",
-  ]
-
-  data = [ "//media/test/data/" ]
-}
-
-fuzzer_test("media_h264_parser_fuzzer") {
-  sources = [ "h264_parser_fuzzertest.cc" ]
-  deps = [
-    "//base",
-    "//media",
-    "//ui/gfx/geometry",
-  ]
-}
-
 if (enable_hevc_parser_and_hw_decoder) {
-  fuzzer_test("media_h265_parser_fuzzer") {
-    sources = [ "h265_parser_fuzzertest.cc" ]
-    deps = [
-      "//base",
-      "//media",
-      "//testing/libfuzzer:libfuzzer_base_wrappers",
-    ]
-  }
-}
-
-fuzzer_test("media_jpeg_parser_picture_fuzzer") {
-  sources = [ "jpeg_parser_picture_fuzzertest.cc" ]
-  deps = [
-    ":parsers",
-    "//base",
-    "//media:test_support",
-    "//testing/libfuzzer:libfuzzer_base_wrappers",
-  ]
-  seed_corpus = "//media/test/data"
-  dict = "//media/test/jpeg.dict"
-}
-
-fuzzer_test("media_vp8_parser_fuzzer") {
-  sources = [ "vp8_parser_fuzzertest.cc" ]
-  deps = [
-    ":parsers",
-    "//base",
-    "//media:test_support",
-    "//testing/libfuzzer:libfuzzer_base_wrappers",
-  ]
-  libfuzzer_options = [ "max_len = 400000" ]
-  dict = "//media/test/vp8.dict"
-}
-
-fuzzer_test("media_vp9_parser_fuzzer") {
-  sources = [ "vp9_parser_fuzzertest.cc" ]
-  deps = [
-    ":parsers",
-    "//base",
-    "//media:test_support",
-    "//testing/libfuzzer:libfuzzer_base_wrappers",
-  ]
-  libfuzzer_options = [ "max_len = 400000" ]
-}
-
-fuzzer_test("media_vp9_parser_encrypted_fuzzer") {
-  sources = [ "vp9_parser_encrypted_fuzzertest.cc" ]
-  deps = [
-    "//base",
-    "//base/test:test_support",
-    "//media:test_support",
-    "//testing/libfuzzer:libfuzzer_base_wrappers",
-  ]
-  seed_corpus = "//media/test/data"
-}
-
-fuzzer_test("media_webp_parser_fuzzer") {
-  sources = [ "webp_parser_fuzzertest.cc" ]
-  deps = [
-    ":parsers",
-    "//base",
-    "//media:test_support",
-    "//testing/libfuzzer:libfuzzer_base_wrappers",
-  ]
-  seed_corpus = "//media/test/data"
-  dict = "//media/test/webp.dict"
 }

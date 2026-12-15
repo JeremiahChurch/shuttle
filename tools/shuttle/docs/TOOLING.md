@@ -633,8 +633,153 @@ First merge 154.0.8037.129 → 155.0.8059.80 (2026-10-14): 26,748 upstream files
     `--shuttle-update-check-url=http://127.0.0.1:<port>/latest.json` (`open -g -n`, temp profile), and reload
     `chrome://agents` until the banner text appears (shadow DOM: walk shadow roots for the text).
 
+- **160 merge (159.0.8154.76 → 160.0.8195.37, 2026-12-10/11, branch `sh/merge-160`; Linux dev compiles + links on 2026-12-12)**: 32,627
+  modify/delete + 696 content conflicts (169 files + 259 gn hunks by script, 527 files by 5 agents in ~37 min); gn gen
+  green on Mac and Linux one session after the merge. Gotchas:
+  - **Pure upstream additions in fork-deleted dirs merge silently** (no conflict): 5,578 files (iOS, Android,
+    web_tests, glic, actor, ttc, NTP modules...). List `git diff --diff-filter=A <base> chromium` ∩ HEAD whose dir is
+    absent at `github/main`, split by whether the dir existed at the base snapshot (fork deleted it: remove wholesale)
+    or is new upstream (judge each; 160 kept bidi_mapper, login_detection, script_tools, new Rust crate versions).
+    A reference-count classifier is useless here (PRESUBMIT/DEPS/.gn mention everything).
+  - **Upstream moved files into subdirectories** (Safe Browsing CSD, intelligent_scan_delegate): the rename targets
+    came back with upstream contents and the old BUILD targets stayed. Align file by file with what `main` had at
+    the old path; `intelligent_scan_delegate` looked new but `main` had it under the old name.
+  - **A kept feature can need a pruned tree**: BiDi mapper is built into chrome since 160, but 86's unread pass had
+    pruned `third_party/chromium-bidi/src` and `devtools_protocol/scripts` (rules dropped from `prune/unread.txt`).
+    Check new keep decisions against the remove-only manifests (grep without `head`).
+  - **prune.py's used set comes from the last build's deps log**: right after a merge it is the old major's, so a rule
+    whose file the build still compiles passes (`passkey_detail_view`); check-ninja-inputs catches it.
+  - **Duplicate paths across manifests stop `prune.py --apply` mid-run** (`git rm` of an already removed file):
+    commit and rerun until exit 0.
+  - **gitleaks on `github/main..HEAD` scans the upstream snapshot commit** (9 hits in 160): use
+    `--log-opts="github/main..HEAD ^chromium"`.
+  - **New upstream unit/browser test targets in kept dirs load `//chrome/test`** (empty `test_proto`): remove them by
+    hand before prune-tests (renderer_host, ui/sessions, login_detection, bidi_mapper/host).
+  - **Unguarded-include sweep**: resolve includes by suffix against `git ls-files` (gen headers by pattern); found
+    Private Insights, bookmarks menu and HaTS leftovers in compiled merge-touched files.
+  - **First builds (2026-12-11/12, Linux dev, 4 rounds of `-k 0`, then a link error)**: 10 → 71 → 4 → 0 failed steps;
+    each round reached deeper into `chrome/browser`. Fix shared code on the Mac between rounds, Linux only rebuilds.
+    - **New clang ⇒ new sccache-dist toolchain archive again** (160: `-fno-module-local-hints`). SH-MagWin builds it
+      with `~/sccache/toolchain-src/sccache-toolchain-158.sh` (not in `tools/shuttle/scripts/`, despite its usage
+      line), versioned `ac-clang-toolchain-160.tar.gz`; the Mac copies it over `~/.shuttle/sccache/ac-clang-toolchain.tar.gz`
+      and stops the sccache server. No server restart needed (toolchains keyed by archive hash).
+    - **WebUI TS check target names**: pass `gn ls` labels to autoninja without the leading `//` (siso reports
+      `unknown target "/..."`). Include `:lint_ts` targets: lit-member-visibility, loop var `item` and
+      `accessor` rules only show there. Green on 160: 159 build_ts + lint_ts targets.
+    - **Conflict resolution kept upstream declarations without the fork's definitions**: an `#if` without `#endif`
+      (`GetChildProcessPath`), a header override with no definition (link error,
+      `ChromeRenderFrameObserver::DidSetPageLifecycleState`), a dropped declaration
+      (`CanIncludeIpAddressesInReferrerChain`). When a class gained a new base upstream only for pruned features,
+      revert the class to `main`'s shape instead of stubbing the new overrides (`OnFrameDetached` is pure virtual).
+    - **Linux builds use clang modules**: a header reached only through a pruned include is "undeclared" there even
+      when the file exists (`layout_constants.h`, `toast_features.h`); include it directly.
+    - **Upstream API changes in fork code**: `TabStripModelObserver::TabGroupedStateChanged(…, tabs::TabHandle)`,
+      `views::TableView::SetObserver`, `base::Base64UrlEncode` returning the string, `base::i18n::GetConfiguredLocale`
+      removed (`GetDefaultIcuLocale().tag_string()`).
+    - **Don't run a targeted autoninja in the out dir before saving `siso_output`**: it overwrites the full build's
+      error output (`logs/build-Dev.log` keeps it).
+  - **Respin .37 → .39 + first release build (2026-12-12)**: upstream .39 = 398 files (141 in kept code), V8
+    16.0.141.17 → .21, Skia/Dawn rolls; 239 modify/delete, 10 content conflicts, ~15 min from fetch to pushed merge,
+    `gclient sync -j 4` 23 s, Mac `gn gen` + check-ninja-inputs 0 first try. Linux release (official x64, 10 jobs on
+    MAGWIN) 42,943 steps / 2 h 17 min, smoke-all 24/24 headless, X11 and Wayland. Gotchas:
+    - **`merge-autoresolve.py` needs zdiff3 markers**: a plain `git merge` leaves 2-way markers and the script writes
+      nothing ("separator outside the base section"). Run `git checkout --conflict=zdiff3 -- <files>` first, and grep
+      for markers before `git add`.
+    - **prune-tests removed a target official Linux gen needs**: `python_library("run_isolated_script_test")` in
+      `testing/BUILD.gn` (testonly) is a dep of the `private_code_test` wrapper that official Linux builds generate
+      (`chrome_private_code_test`); dev and Mac gens never see it (87 fix 2). After a prune, `gn gen` the Linux
+      release config too (the Mac can't cross-gen it: no Linux toolchain).
+    - **gitleaks `--log-opts=... ^chromium` scans 0 bytes of a merge commit**: the merge's own resolutions (DEPS, hand
+      hunks) are not scanned that way; they are tiny, but check them by eye.
+    - **A bare `out/Release` has no agent-browser sidecar**: smoke-all fails page-tools/network and skips
+      tab-guards/throwaway. `scripts/fetch-agent-browser.sh out/Release linux-x64` first (package-linux.sh adds it to
+      the tarball only).
+    - **Wayland: `outerHeight - innerHeight` includes Chrome's client-side title bar** (+42 px on WSLg, 129 px total);
+      the automation smoke's infobar limit is 152 px there, 110 px elsewhere (`--$mode` passed through).
+  - **First Mac build of 160 = a cross build on the Linux host** (2026-12-12; the Mac was busy): the Mac dev
+    (component, arm64) config built on MAGWIN like the cloud VM's Mac release builds (private cloud-build
+    `docs/MAC-CROSS-GCP.md`: the macOS SDK copied into `build/mac_files/xcode_binaries`, `target_os` mac in
+    `.gclient`, GN `target_os = "mac"` + `use_system_xcode = false` + `enable_dsyms = false` via `SHUTTLE_GN_EXTRA`,
+    `SHUTTLE_OUT_DIR=MacDev build-linux.sh dev`). Green in 3 h 35 min at 10 jobs, 0 failures (no Mac-only
+    leftovers this time). Smoke it on the Mac: copy `Shuttle.app` **plus every `*.dylib`** of the out dir (component
+    build: the framework's rpath is the out dir), add the sidecar (`fetch-agent-browser.sh
+    out/MacDev/Shuttle.app/Contents/Helpers darwin-arm64`). The first smoke-all after the copy fails every launch
+    ("browser not ready after 30 s": macOS checks 476 fresh ad-hoc-signed dylibs on first launch); rerun. 23/23.
+
 ## Gotchas
 
+- **Session CDP filter vs upstream protocol additions** (160): `chrome/browser/shuttle/session_cdp_filter.cc` checks a
+  fixed list of methods; new upstream commands pass unchecked. 160's `Target.loadTarget` (any tab by id, browser-wide)
+  slipped through until 87 fix 3. After every merge, diff `third_party/blink/public/devtools_protocol/` between the
+  old and new snapshot and judge each new command that takes a `targetId` or acts browser-wide; commands wrapped in
+  `Target.sendMessageToTarget` need the same check (`WrappedCommandError`). Probe in `smoke-isolation.mjs`.
+- **Small fixes on MAGWIN** (2026-12-13): an incremental `MacDev` cross build of a few `chrome/browser/shuttle` files
+  takes about 25 s; only `libchrome_dll.dylib` relinks. Copy just that dylib to the Mac's `out/MacDev` (checksum), then
+  `smoke-all`. Switching MAGWIN's branch changes the build for the Linux `out/Dev` too.
+- **smoke-all `tab-guards` flake** (2026-12-13, once in 7 runs): "the allocate-tab beforeunload tab has a user
+  gesture" failed, passed on rerun; the createTarget variant passed in the same run. Not fixed; rerun first.
+
+- **fix-gn-refs on file-level prunes** (2026-12-10, fork 84): three bugs that whole-directory prunes never hit, all
+  fixed. (1) A label/path into a dir that merely lost files and has no BUILD.gn counted as dead, so it dropped
+  `//third_party/protobuf/src` from `proto_library.gni` (protoc "File not found" on Linux) and opus/puffin
+  `include_dirs`: a dir is dead now only when no tracked file is left under it. (2) A lone string continuing a wrapped
+  `x =` / `f(` was deleted as a list entry (syntax error). (3) `x -= [ "dead" ]` stayed (gn: "Item not found"). After
+  a prune, `git diff` the GN files for removed strings that still name existing dirs.
+- **`git rm` of a gitlink empties the DEPS checkout** (2026-12-10, fork 86): it absorbs the checkout's `.git` into
+  `.git/modules/<path>` and deletes the files, even `git rm -n` moves the git dir. `prune.py` now skips gitlinks
+  (remove them with `prune-deps.py`, `git rm --cached`, `.gitmodules`); to repair one, move `.git/modules/<path>` back
+  to `<path>/.git`, `git config -f <path>/.git/config --unset core.worktree`, `git -C <path> checkout -f HEAD`.
+- **Read sets miss undeclared inputs of node/python actions** (2026-12-10, fork 86): `bundle_js`, `ts_library` and
+  similar read .js/.ts/.html/.css they don't list as inputs, so those look unread. Prune non-C files only when no
+  BUILD.gn names them (or they are tests); C-family files are covered by the deps log. `scan-webui-imports.py` after.
+  Fork 86 still lost 72 such files (grit `flattenhtml` of a .grd/.grdp structure inlines the CSS, images and sounds
+  it references, rollup follows bare imports): before building, grep every kept .grd/.grdp/.html/.css/.js/.ts for the
+  basename of each deleted non-code file and repeat until no new hits (a restored CSS file references more images).
+  `.grdp` paths are relative to the including .grd, not the .grdp. Also check the non-build readers: gclient hooks
+  (`generate_location_tags.py` reads every DIR_METADATA mixin; only a VM sync runs hooks), `tools/shuttle/` scripts
+  (`rebrand.py` runs `tools/mac/icons/compile_car.py`) and fork-added files (`git diff --diff-filter=A chromium`).
+- **`scripts/sweep-undeclared.py --base <rev>`** (2026-12-10, fork 87): the basename sweep above as a script (plus
+  relative imports / grd `file=` / `url()` resolved per file, DIR_METADATA, tools/shuttle scripts, fork-added files).
+  Exit 1 lists `deleted <- reader`; restore, drop the manifest line, rerun. Replaying 86's 72 restores finds 67; the
+  rest are named only through generated paths (`${branding_path_component}`, component-extension manifests).
+- **Test-target prunes break the Linux gen, not the Mac's** (2026-12-10, fork 87): `prune-tests.py` reads the Mac
+  `gn --ide=json`, so Linux-only branches keep deps on removed targets and templates whose body was emptied
+  (`v8_fuzzer` in testing/libfuzzer/fuzzers: "Assignment had no effect" in every caller). Run the Linux gen check
+  before any build. `gn-fix-loop.py` handles `target(type_var, "name")` blocks and deps on template-generated
+  sub-targets (`foo_js_data_deps` of a removed `mojom("foo")`) since 87.
+- **Release read sets** (2026-12-10): `unread-dirs.py --dump-read-set` on the cloud VM after a release build
+  (`--out-dir out/Release --no-official --targets chrome,chrome/installer/mac`; `out/LinuxRelease --targets chrome`),
+  then `--read-list` on the Mac; Linux out/Dev the same way on the Linux host.
+- **gn gen evaluates every target in a loaded BUILD.gn** (2026-12-10): emptying a `proto_library` /
+  `fuzzable_proto_library` / `mojom` target's sources fails gen ("Action has no outputs") even when nothing builds
+  it. Remove unread `.proto`/`.mojom` together with their targets, not through a file manifest alone.
+- **PCH headers look unread but aren't optional** (2026-12-10): `enable_precompiled_headers` is on for Mac builds
+  without `cc_wrapper` / remote exec, so `build/precompile.*` and Blink `precompile_*.h` stay.
+- **Release read sets need a release build** (2026-12-10): `unread-dirs.py`'s official pass is a `gn gen` only (no
+  deps log), and both platforms' dev builds are component builds, so files only an official / non-component build
+  includes look unread (fork 84 lost 32 such files, plus `chrome/updater/tools/tag_main.cc`: the Mac official build
+  packages the `tag` tool for the DMG (`chrome/installer/mac:copies`); fix-gn-refs emptied `tag_exe`'s `sources` and
+  the link failed without `main`). Validate a read-set prune with release builds on both platforms,
+  on the cloud build VM (`cloud-build/scripts/xbuild-run.sh mac|linux`, ~15 min) rather than locally (hours).
+- **Disk guard** (2026-12-10): `build.sh` refuses below 20 GB free. A staged macOS update can take 15 GB in
+  `/System/Volumes/Update` overnight; per-agent Shuttle caches (`~/Library/Caches/Shuttle/Default/Storage/ext`) grew
+  to 20 GB (no per-agent cap yet).
+
+- **prune-strings missed `<message name ="IDS_…">`** (2026-12-09): a space before `=` (48 such messages in
+  generated_resources alone) hid 87 messages from its regex; fixed (`\bname\s*=\s*"`). It also left an emptied
+  grdp's line in `components/strings/BUILD.gn`: `gn gen` passes, the build fails on the missing input. Now it drops
+  GN source/input and OWNERS per-file lines too. After any grdp removal, `git grep <name>.grdp` must be empty.
+- **Mac `out/Dev` is a stale raw dir; the Mac dev dir is `out/Sccache`** (2026-12-09): `gn gen out/Dev` fails on a
+  missing remoting gni. Check and build `out/Sccache` (`cloud-build/scripts/build-sccache.sh -local_jobs N`; compiles
+  run on MAGWIN's sccache-dist, the Mac preprocesses and links).
+- **smoke-all needs `Shuttle.app` by name** (2026-12-09): `out/Sccache/*.app | head -1` picks a stale
+  `Agent Chrome Helper (Alerts).app` (old brand) and every launch aborts on a missing framework.
+- **buildmon `--remote-log` wants the full remote path** (2026-12-09): a bare file name resolves nowhere ("NO LOG");
+  use `--remote magwin --remote-log '~/projects/shuttle-browser/logs/<name>.log'` when a peer logs under its own name.
+- **`unread-dirs.py --files cc,h,mm,mojom,proto`** (2026-12-09) lists single unread files inside read dirs; run it on
+  both platforms (Linux with `--no-official`) and intersect: on 159.0.8154.76 + forks 77-82, 9,302 Mac / 9,039 Linux,
+  7,952 in both (6,408 test/fuzz/mock sources whose targets fork 13 removed, 1,544 others: flag-off code such as print
+  preview and media remoting, other platforms).
 - **"Unread" has blind spots: tools, undeclared grit inputs, gitignored checkouts** (fork 76, 2026-12-04): the used
   set (siso inputs + deps log) misses (1) tools named in `.gn`/`args.gn` (`script_executable` = the CIPD python under
   `third_party/cpython3`: every python action breaks on the next `gclient sync`), (2) grit `chrome_scaled_image` files
@@ -745,6 +890,12 @@ First merge 154.0.8037.129 → 155.0.8059.80 (2026-10-14): 26,748 upstream files
   ALLOW_FULL guard didn't catch) and a stale `out/.<Dir>.build-lock`. Recovery: delete the zero-filled outputs and
   cache entries (`head -c 16 <f> | tr -d '\0' | wc -c` = 0), remove the lock when no siso runs, rebuild.
   xbuild-run now runs `sync` on the VM as soon as the build is green (cloud-build 52eb5d3).
+  **Mid-build preemption** (160.0.0, 2026-12-14): the relaunch failed on the stale lock, and after removing it plus
+  the 26 fully zero-filled files the build still failed on a 41 KB `.mojom-module` pickle with a valid head and a
+  zeroed tail: the zero-head check misses partly written files. xbuild-run now recovers on its own before the
+  relaunch (cloud-build 609e164): lock removed, every file the killed build wrote (`find out/<Dir> -newermt <launch>`,
+  `thinlto-cache` included, it lives in the out dir) deleted, `args.gn` too if `build.ninja` went (gn gen reruns).
+  The resumed build is then near-full (linux-lto: 100,408 files removed, 13 min on 96 cores).
 - **Installed-.deb smoke on a freshly booted VM**: `unattended-upgrades` holds the dpkg lock for minutes ("Could not
   get lock /var/lib/dpkg/lock-frontend", smoke rc 2). xbuild-run's apt-get now waits up to 10 min
   (`DPkg::Lock::Timeout`, cloud-build 934afbb).
@@ -1193,3 +1344,13 @@ browser chrome through `scripts/lib/popup-window.py` (Python 3 and libX11). It l
 uses `test-data/popup-extension`, and serves only neutral loopback pages. Checks cover ordinary and agent popups,
 app popups, redirects, nested popups, narrow windows, live name/color edits and page titles. The `baseline` mode
 records the appearance before the label change; cookie-preservation assertions still fail before the cookie fix.
+
+### Agent cache purge check
+
+`scripts/check-cache-purge.sh <binary|Shuttle.app>` (fork 88, manual, not in `smoke-all`): the agent caches live in
+the platform cache tree (`~/Library/Caches/<product>/<profile>`, `~/.cache/...`) only when the profile sits under the
+app-data dir (`~/Library/Application Support`, `~/.config`). smoke-all's temp profiles map the cache into the profile,
+so the purge code never runs there. The script uses its own `ShuttleCachePurgeCheck` profile in the real location
+(removed afterwards) and a local cacheable page: delete after close and while loaded, the restart sweep, owner marker,
+trash, id reservation, and the guards (non-cache content, uppercase names, unrelated `.trash-*`, regular files, links,
+another profile's marker, shared tree, a FIFO marker). 23 checks; on a build without 88 eight of them fail.

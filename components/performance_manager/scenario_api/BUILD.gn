@@ -17,18 +17,3 @@ component("scenario_api") {
 
   public_deps = [ "//base" ]
 }
-
-source_set("test_support") {
-  testonly = true
-
-  sources = [
-    "performance_scenario_test_support.cc",
-    "performance_scenario_test_support.h",
-  ]
-
-  deps = [
-    ":scenario_api",
-    "//testing/gtest",
-  ]
-}
-

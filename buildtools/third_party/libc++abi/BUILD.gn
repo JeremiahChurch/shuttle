@@ -6,6 +6,8 @@ import("//build/config/android/config.gni")
 import("//build/config/c++/c++.gni")
 import("//build/config/unwind.gni")
 
+assert(!is_apple, "Apple builds use the system libc++abi.")
+
 target(libcxxabi_target_type, "libc++abi") {
   if (export_libcxxabi_from_executables) {
     visibility = [ "//build/config:executable_deps" ]
@@ -52,7 +54,6 @@ target(libcxxabi_target_type, "libc++abi") {
   # TODO(thakis): Switch to building with LIBCXXABI_NON_DEMANGLING_TERMINATE
   # defined instead.
   if (is_android) {
-    sources += [ "cxa_demangle_stub.cc" ]
   } else {
     sources += [ "//third_party/libc++abi/src/src/cxa_demangle.cpp" ]
   }
@@ -63,7 +64,7 @@ target(libcxxabi_target_type, "libc++abi") {
     defines += [ "_LIBCXXABI_USE_FUTEX" ]
   }
 
-  if (is_fuchsia || (is_posix && !is_apple)) {
+  if (is_fuchsia || is_posix) {
     sources += [ "//third_party/libc++abi/src/src/cxa_thread_atexit.cpp" ]
 
     # Android's bionic libc added support for '__cxa_thread_atexit_impl' as of

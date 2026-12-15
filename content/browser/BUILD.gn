@@ -44,10 +44,9 @@ if (is_android) {
       "//content/test:*",
     ]
     deps = [
-      "//components/vrp_flags:buildflags",
       "//third_party/rust/font_types/v0_12:lib",
-      "//third_party/rust/read_fonts/v0_46:lib",
-      "//third_party/rust/skrifa/v0_49:lib",
+      "//third_party/rust/read_fonts/v0_47:lib",
+      "//third_party/rust/skrifa/v0_50:lib",
     ]
   }
 }
@@ -180,7 +179,6 @@ source_set("browser") {
     "//components/network_session_configurator/browser",
     "//components/offline_pages/buildflags",
     "//components/offline_pages/core/request_header",
-    "//components/optimization_guide/core:features",
     "//components/payments/content/icon",
     "//components/payments/mojom",
     "//components/performance_manager/scenario_api",
@@ -221,7 +219,6 @@ source_set("browser") {
     "//content/browser/content_index:content_index_proto",
     "//content/browser/cookie_store:cookie_store_proto",
     "//content/browser/devtools:devtools_background_services_proto",
-    "//content/browser/devtools:protocol_sources",
     "//content/browser/download:proto",
     "//content/browser/file_system_access:proto",
     "//content/browser/indexed_db:internals_mojo_bindings",
@@ -394,6 +391,7 @@ source_set("browser") {
     "//base",
     "//components/memory_pressure",
     "//components/vrp_flags:buildflags",
+    "//content/browser/devtools:protocol_sources",
     "//content/browser/indexed_db",
     "//ipc",
     "//media/mojo/mojom:remoting",
@@ -480,7 +478,6 @@ source_set("browser") {
     "accessibility/render_accessibility_host.h",
     "accessibility/scoped_mode_collection.cc",
     "accessibility/scoped_mode_collection.h",
-    "accessibility/web_contents_accessibility.h",
     "after_startup_task_utils.cc",
     "after_startup_task_utils.h",
     "agent_cluster_key.cc",
@@ -751,8 +748,6 @@ source_set("browser") {
     "code_cache/generated_code_cache.h",
     "code_cache/generated_code_cache_context.cc",
     "code_cache/generated_code_cache_context.h",
-    "code_cache/simple_lru_cache.cc",
-    "code_cache/simple_lru_cache.h",
     "compositor/surface_utils.cc",
     "compositor/surface_utils.h",
     "contacts/contacts_manager_impl.cc",
@@ -801,7 +796,6 @@ source_set("browser") {
     "device_posture/device_posture_provider_impl.h",
     "devtools/browser_devtools_agent_host.cc",
     "devtools/browser_devtools_agent_host.h",
-    "devtools/cross_thread_protocol_callback.h",
     "devtools/dedicated_worker_devtools_agent_host.cc",
     "devtools/dedicated_worker_devtools_agent_host.h",
     "devtools/devtools_agent_host_impl.cc",
@@ -1011,7 +1005,6 @@ source_set("browser") {
     "file_system_access/file_path_watcher/file_path_watcher.h",
     "file_system_access/file_path_watcher/file_path_watcher_histogram.cc",
     "file_system_access/file_path_watcher/file_path_watcher_histogram.h",
-    "file_system_access/file_path_watcher/file_path_watcher_stub.cc",
     "file_system_access/file_system_access_access_handle_host_impl.cc",
     "file_system_access/file_system_access_access_handle_host_impl.h",
     "file_system_access/file_system_access_bucket_path_watcher.cc",
@@ -1251,8 +1244,6 @@ source_set("browser") {
     "media/desktop_media_window_registry.cc",
     "media/desktop_media_window_registry.h",
     "media/desktop_media_window_registry_aura.cc",
-    "media/flinging_renderer.cc",
-    "media/flinging_renderer.h",
     "media/forwarding_audio_stream_factory.cc",
     "media/forwarding_audio_stream_factory.h",
     "media/frameless_media_interface_proxy.cc",
@@ -1386,6 +1377,8 @@ source_set("browser") {
     "notifications/platform_notification_service_proxy.h",
     "notifications/platform_notification_service_routing.cc",
     "notifications/platform_notification_service_routing.h",
+    "notifications/virtual_platform_notification_service.cc",
+    "notifications/virtual_platform_notification_service.h",
     "origin_agent_cluster_isolation_state.cc",
     "origin_agent_cluster_isolation_state.h",
     "origin_agent_cluster_isolation_state_bridge.cc",
@@ -1455,6 +1448,8 @@ source_set("browser") {
     "preloading/prefetch/pre_prefetch_container.h",
     "preloading/prefetch/pre_prefetch_handle_impl.cc",
     "preloading/prefetch/pre_prefetch_handle_impl.h",
+    "preloading/prefetch/pre_prefetch_service_core.cc",
+    "preloading/prefetch/pre_prefetch_service_core.h",
     "preloading/prefetch/pre_prefetch_service_impl.cc",
     "preloading/prefetch/pre_prefetch_service_impl.h",
     "preloading/prefetch/prefetch_canary_checker.cc",
@@ -1650,6 +1645,8 @@ source_set("browser") {
     "renderer_host/cookie_access_observers.h",
     "renderer_host/cookie_utils.cc",
     "renderer_host/cookie_utils.h",
+    "renderer_host/crash_report_utils.cc",
+    "renderer_host/crash_report_utils.h",
     "renderer_host/cross_process_frame_connector.cc",
     "renderer_host/cross_process_frame_connector.h",
     "renderer_host/data_transfer_util.cc",
@@ -1787,8 +1784,6 @@ source_set("browser") {
     "renderer_host/mixed_content_checker.h",
     "renderer_host/mixed_content_navigation_throttle.cc",
     "renderer_host/mixed_content_navigation_throttle.h",
-    "renderer_host/model_context_user_data.cc",
-    "renderer_host/model_context_user_data.h",
     "renderer_host/mojo_render_input_router_delegate_impl.cc",
     "renderer_host/mojo_render_input_router_delegate_impl.h",
     "renderer_host/navigation_api_commit_deferring_condition.cc",
@@ -1902,6 +1897,12 @@ source_set("browser") {
     "renderer_host/renderer_sandboxed_process_launcher_delegate.h",
     "renderer_host/scoped_view_transition_resources.cc",
     "renderer_host/scoped_view_transition_resources.h",
+    "renderer_host/script_tools/script_tool_continuation_manager.cc",
+    "renderer_host/script_tools/script_tool_continuation_manager.h",
+    "renderer_host/script_tools/script_tool_document_user_data.cc",
+    "renderer_host/script_tools/script_tool_document_user_data.h",
+    "renderer_host/script_tools/script_tool_page_user_data.cc",
+    "renderer_host/script_tools/script_tool_page_user_data.h",
     "renderer_host/should_swap_browsing_instance.h",
     "renderer_host/spare_render_process_host_manager_impl.cc",
     "renderer_host/spare_render_process_host_manager_impl.h",
@@ -2185,6 +2186,8 @@ source_set("browser") {
     "wake_lock/wake_lock_service_impl.h",
     "web_contents/aura/gesture_nav_simple.cc",
     "web_contents/aura/gesture_nav_simple.h",
+    "web_contents/background_execution_booster.cc",
+    "web_contents/background_execution_booster.h",
     "web_contents/file_chooser_impl.cc",
     "web_contents/file_chooser_impl.h",
     "web_contents/java_script_dialog_commit_deferring_condition.cc",
@@ -2397,7 +2400,6 @@ source_set("browser") {
     sources += [
       "memory_pressure/user_level_memory_pressure_signal_generator.cc",
       "memory_pressure/user_level_memory_pressure_signal_generator.h",
-      "renderer_host/input/touch_selection_controller_input_observer.cc",
       "renderer_host/input/touch_selection_controller_input_observer.h",
       "renderer_host/unbounded_surface_window_android.cc",
       "renderer_host/unbounded_surface_window_android.h",
@@ -2475,8 +2477,6 @@ source_set("browser") {
   }
 
   if (is_linux || is_chromeos) {
-    sources -=
-        [ "file_system_access/file_path_watcher/file_path_watcher_stub.cc" ]
 
     sources += [
       "child_process_launcher_helper_linux.cc",
@@ -2519,14 +2519,11 @@ source_set("browser") {
   }
 
   if (enable_oop_video_decoder) {
-    sources += [ "media/oop_video_decoder_factory.cc" ]
     deps += [ "//media/mojo/mojom" ]
   }
 
   if (enable_mdns) {
     sources += [
-      "renderer_host/no_op_mdns_responder.cc",
-      "renderer_host/no_op_mdns_responder.h",
     ]
   }
 
@@ -2544,8 +2541,6 @@ source_set("browser") {
     sources += [
       "$target_gen_dir/devtools/protocol/smart_card_emulation.cc",
       "$target_gen_dir/devtools/protocol/smart_card_emulation.h",
-      "devtools/protocol/smart_card_emulation_handler.cc",
-      "devtools/protocol/smart_card_emulation_handler.h",
       "smart_card/smart_card_histograms.cc",
       "smart_card/smart_card_histograms.h",
       "smart_card/smart_card_service.cc",
@@ -2573,17 +2568,11 @@ source_set("browser") {
       "gpu/chromeos/delegate_to_browser_gpu_service_accelerator_factory.cc",
       "gpu/chromeos/video_capture_dependencies.cc",
       "gpu/chromeos/video_capture_dependencies.h",
-      "handwriting/handwriting_recognition_service_impl_cros.cc",
-      "handwriting/handwriting_recognition_service_impl_cros.h",
-      "handwriting/handwriting_recognizer_impl_cros.cc",
-      "handwriting/handwriting_recognizer_impl_cros.h",
       "lock_screen/lock_screen_service_impl.cc",
       "lock_screen/lock_screen_service_impl.h",
       "lock_screen/lock_screen_storage_impl.cc",
       "lock_screen/lock_screen_storage_impl.h",
       "screenlock_monitor/screenlock_monitor_device_source_ash.cc",
-      "tracing/cros_tracing_agent.cc",
-      "tracing/cros_tracing_agent.h",
     ]
     deps += [
       "//chromeos/ash/components/assistant:buildflags",
@@ -2608,8 +2597,6 @@ source_set("browser") {
 
   if (is_castos) {
     sources += [
-      "tracing/cast_tracing_agent.cc",
-      "tracing/cast_tracing_agent.h",
     ]
 
     deps += []
@@ -2624,10 +2611,6 @@ source_set("browser") {
       "child_process_launcher_helper_fuchsia.cc",
       "font_access/font_enumeration_data_source_fuchsia.cc",
       "font_access/font_enumeration_data_source_fuchsia.h",
-      "renderer_host/media/fuchsia_media_cdm_provider_impl.cc",
-      "renderer_host/media/fuchsia_media_cdm_provider_impl.h",
-      "renderer_host/media/fuchsia_media_codec_provider_impl.cc",
-      "renderer_host/media/fuchsia_media_codec_provider_impl.h",
       "speech/tts_fuchsia.cc",
     ]
     deps += [
@@ -2662,10 +2645,6 @@ source_set("browser") {
 
   if (enable_cdm_provision_fetcher) {
     sources += [
-      "media/provision_fetcher_impl.cc",
-      "media/provision_fetcher_impl.h",
-      "media/url_provision_fetcher.cc",
-      "media/url_provision_fetcher.h",
     ]
   }
 
@@ -2693,8 +2672,6 @@ source_set("browser") {
   }
 
   if (is_mac) {
-    sources -=
-        [ "file_system_access/file_path_watcher/file_path_watcher_stub.cc" ]
 
     sources += [
       "../app_shim_remote_cocoa/ns_view_bridge_factory_impl.mm",
@@ -2827,19 +2804,12 @@ source_set("browser") {
         "date_time_chooser/ios/date_time_chooser_util.mm",
         "date_time_chooser/ios/date_time_chooser_view_controller.h",
         "date_time_chooser/ios/date_time_chooser_view_controller.mm",
-        "renderer_host/ios_extended_text_input_traits.h",
-        "renderer_host/ios_extended_text_input_traits.mm",
         "renderer_host/render_widget_host_view_ios_uiview.h",
         "renderer_host/render_widget_host_view_ios_uiview.mm",
       ]
       frameworks += [ "BrowserEngineKit.framework" ]
     } else {
       sources += [
-        "child_process_launcher_helper_tvos.mm",
-        "renderer_host/render_widget_host_view_tvos.h",
-        "renderer_host/render_widget_host_view_tvos.mm",
-        "renderer_host/render_widget_host_view_tvos_uiview.h",
-        "renderer_host/render_widget_host_view_tvos_uiview.mm",
       ]
     }
 
@@ -2896,8 +2866,6 @@ source_set("browser") {
 
       if (is_android) {
         sources += [
-          "media/capture/android_cursor_renderer.cc",
-          "media/capture/android_cursor_renderer.h",
           "media/capture/mouse_cursor_overlay_controller_android.cc",
         ]
       } else {
@@ -2962,8 +2930,6 @@ source_set("browser") {
       sources += [
         "media/capture/desktop_capturer_ash.cc",
         "media/capture/desktop_capturer_ash.h",
-        "media/capture/desktop_frame_skia.cc",
-        "media/capture/desktop_frame_skia.h",
       ]
     }
     if (is_android) {
@@ -2975,8 +2941,6 @@ source_set("browser") {
   }
 
   if (is_win) {
-    sources -=
-        [ "file_system_access/file_path_watcher/file_path_watcher_stub.cc" ]
 
     sources += [
       "accessibility/browser_accessibility_state_impl_win.cc",
@@ -2986,23 +2950,14 @@ source_set("browser") {
       "device_posture/device_posture_platform_provider_win.h",
       "device_posture/device_posture_registry_watcher_win.cc",
       "device_posture/device_posture_registry_watcher_win.h",
-      "file_system_access/file_path_watcher/file_path_watcher_change_tracker.cc",
-      "file_system_access/file_path_watcher/file_path_watcher_change_tracker.h",
       "file_system_access/file_path_watcher/file_path_watcher_win.cc",
       "font_access/font_enumeration_data_source_win.cc",
       "font_access/font_enumeration_data_source_win.h",
-      "haptics/haptics_manager_impl_win.cc",
-      "haptics/haptics_manager_impl_win.h",
-      "haptics/haptics_waveforms_statics3_win.h",
       "installedapp/fetch_related_win_apps_task.cc",
       "installedapp/fetch_related_win_apps_task.h",
       "installedapp/native_win_app_fetcher.h",
       "installedapp/native_win_app_fetcher_impl.cc",
       "installedapp/native_win_app_fetcher_impl.h",
-      "media/content_protection_window.cc",
-      "media/content_protection_window.h",
-      "media/dcomp_surface_registry_broker.cc",
-      "media/dcomp_surface_registry_broker.h",
       "media/key_system_support_win.cc",
       "media/key_system_support_win.h",
       "network/network_service_process_tracker_win.cc",
@@ -3136,16 +3091,12 @@ source_set("browser") {
       "accessibility/accessibility_tree_formatter_android.h",
       "accessibility/accessibility_tree_formatter_android_external.cc",
       "accessibility/accessibility_tree_formatter_android_external.h",
-      "accessibility/ax_style_data.cc",
-      "accessibility/ax_style_data.h",
       "accessibility/browser_accessibility_android.cc",
       "accessibility/browser_accessibility_android.h",
       "accessibility/browser_accessibility_manager_android.cc",
       "accessibility/browser_accessibility_manager_android.h",
       "accessibility/browser_accessibility_state_impl_android.cc",
       "accessibility/browser_accessibility_state_impl_android.h",
-      "accessibility/captioning_controller.cc",
-      "accessibility/captioning_controller.h",
       "accessibility/text_formatting_metrics_android.cc",
       "accessibility/text_formatting_metrics_android.h",
       "accessibility/web_contents_accessibility_base.cc",
@@ -3260,8 +3211,12 @@ source_set("browser") {
       "font_unique_name_lookup/font_unique_name_lookup_android.h",
       "font_unique_name_lookup/font_unique_name_lookup_service.cc",
       "font_unique_name_lookup/font_unique_name_lookup_service.h",
+      "haptics/haptics_manager_impl.cc",
+      "haptics/haptics_manager_impl.h",
       "media/android/browser_gpu_video_accelerator_factories.cc",
       "media/android/browser_gpu_video_accelerator_factories.h",
+      "media/flinging_renderer.cc",
+      "media/flinging_renderer.h",
       "media/key_system_support_android.cc",
       "media/key_system_support_android.h",
       "media/session/audio_focus_delegate_android.cc",
@@ -3278,8 +3233,6 @@ source_set("browser") {
       "navigation_transitions/physics_model.h",
       "navigation_transitions/progress_bar.cc",
       "navigation_transitions/progress_bar.h",
-      "renderer_host/android_spare_renderer_navigation_throttle.cc",
-      "renderer_host/android_spare_renderer_navigation_throttle.h",
       "renderer_host/compositor_dependencies_android.cc",
       "renderer_host/compositor_dependencies_android.h",
       "renderer_host/compositor_impl_android.cc",
@@ -3296,26 +3249,15 @@ source_set("browser") {
       "renderer_host/input/touch_selection_controller_client_manager_android.h",
       "renderer_host/navigation_controller_android.cc",
       "renderer_host/navigation_controller_android.h",
-      "renderer_host/navigation_transitions/navigation_entry_screenshot.cc",
-      "renderer_host/navigation_transitions/navigation_entry_screenshot.h",
-      "renderer_host/navigation_transitions/navigation_entry_screenshot_cache.cc",
       "renderer_host/navigation_transitions/navigation_entry_screenshot_cache.h",
-      "renderer_host/navigation_transitions/navigation_entry_screenshot_manager.cc",
       "renderer_host/navigation_transitions/navigation_entry_screenshot_manager.h",
-      "renderer_host/navigation_transitions/navigation_transition_config.cc",
-      "renderer_host/navigation_transitions/navigation_transition_config.h",
-      "renderer_host/navigation_transitions/navigation_transition_utils.cc",
       "renderer_host/navigation_transitions/navigation_transition_utils.h",
       "renderer_host/render_frame_host_android.cc",
       "renderer_host/render_frame_host_android.h",
       "renderer_host/render_widget_host_view_android.cc",
       "renderer_host/render_widget_host_view_android.h",
-      "renderer_host/screen_state.cc",
-      "renderer_host/screen_state.h",
       "screen_orientation/screen_orientation_delegate_android.cc",
       "screen_orientation/screen_orientation_delegate_android.h",
-      "sms/sms_provider_gms.cc",
-      "sms/sms_provider_gms.h",
       "speech/speech_recognizer_impl_android.cc",
       "speech/speech_recognizer_impl_android.h",
       "speech/tts_android.cc",
@@ -3348,6 +3290,7 @@ source_set("browser") {
       "//ui/accessibility/mojom",
       "//ui/accessibility/mojom:ax_assistant_mojom",
       "//ui/compositor",
+      "//ui/events:motionevent_jni_headers",
       "//ui/gfx/animation/keyframe",
       "//url",
     ]
@@ -3460,8 +3403,6 @@ source_set("browser") {
 
   if (is_chromeos) {
     sources += [
-      "//content/browser/direct_sockets/firewall_hole_delegate.cc",
-      "//content/browser/direct_sockets/firewall_hole_delegate.h",
     ]
   }
 
@@ -3561,31 +3502,12 @@ source_set("browser") {
   if (enable_vr) {
     if (!is_android) {
       sources += [
-        "xr/service/isolated_device_provider.cc",
-        "xr/service/isolated_device_provider.h",
       ]
     }
 
     sources += [
-      "xr/metrics/session_metrics_helper.cc",
       "xr/metrics/session_metrics_helper.h",
-      "xr/metrics/session_timer.cc",
-      "xr/metrics/session_timer.h",
-      "xr/metrics/session_tracker.h",
-      "xr/metrics/webxr_session_tracker.cc",
-      "xr/metrics/webxr_session_tracker.h",
-      "xr/service/browser_xr_runtime_impl.cc",
-      "xr/service/browser_xr_runtime_impl.h",
-      "xr/service/vr_service_impl.cc",
       "xr/service/vr_service_impl.h",
-      "xr/service/xr_device_service.cc",
-      "xr/service/xr_device_service.h",
-      "xr/service/xr_frame_sink_client_impl.cc",
-      "xr/service/xr_frame_sink_client_impl.h",
-      "xr/service/xr_permission_results.cc",
-      "xr/service/xr_permission_results.h",
-      "xr/service/xr_runtime_manager_impl.cc",
-      "xr/service/xr_runtime_manager_impl.h",
       "xr/webxr_internals/webxr_internals_handler_impl.cc",
       "xr/webxr_internals/webxr_internals_handler_impl.h",
       "xr/webxr_internals/webxr_internals_ui.cc",
@@ -3609,9 +3531,6 @@ source_set("browser") {
     sources += [
       "$target_gen_dir/devtools/protocol/native_profiling.cc",
       "$target_gen_dir/devtools/protocol/native_profiling.h",
-      "devtools/protocol/native_profiling_handler.cc",
-      "devtools/protocol/native_profiling_handler.h",
-      "profiling_utils.cc",
     ]
   }
 

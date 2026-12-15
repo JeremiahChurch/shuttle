@@ -10,9 +10,6 @@
 [submodule "third_party/libc++abi/src"]
 	path = third_party/libc++abi/src
 	url = https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libcxxabi
-[submodule "third_party/libunwind/src"]
-	path = third_party/libunwind/src
-	url = https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libunwind
 [submodule "third_party/llvm-libc/src"]
 	path = third_party/llvm-libc/src
 	url = https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libc
@@ -25,9 +22,6 @@
 [submodule "chrome/test/data/xr/webvr_info"]
 	path = chrome/test/data/xr/webvr_info
 	url = https://chromium.googlesource.com/external/github.com/toji/webvr.info
-[submodule "docs/website"]
-	path = docs/website
-	url = https://chromium.googlesource.com/website
 [submodule "media/cdm/api"]
 	path = media/cdm/api
 	url = https://chromium.googlesource.com/chromium/cdm
@@ -51,6 +45,9 @@
 [submodule "third_party/anonymous_tokens/src"]
 	path = third_party/anonymous_tokens/src
 	url = https://chromium.googlesource.com/external/github.com/google/anonymous-tokens
+[submodule "third_party/tink/src"]
+	path = third_party/tink/src
+	url = https://chromium.googlesource.com/external/github.com/tink-crypto/tink-cc
 [submodule "third_party/readability/src"]
 	path = third_party/readability/src
 	url = https://chromium.googlesource.com/external/github.com/mozilla/readability
@@ -74,7 +71,7 @@
 	url = https://chromium.googlesource.com/external/github.com/google/highway
 [submodule "third_party/apache-portable-runtime/src"]
 	path = third_party/apache-portable-runtime/src
-	url = https://chromium.googlesource.com/external/apache-portable-runtime
+	url = https://chromium.googlesource.com/external/github.com/apache/apr
 	gclient-condition = checkout_android
 [submodule "third_party/google_benchmark/src"]
 	path = third_party/google_benchmark/src
@@ -149,6 +146,9 @@
 [submodule "third_party/ffmpeg"]
 	path = third_party/ffmpeg
 	url = https://chromium.googlesource.com/chromium/third_party/ffmpeg
+[submodule "third_party/dav2d/libdav2d"]
+	path = third_party/dav2d/libdav2d
+	url = https://chromium.googlesource.com/external/code.videolan.org/videolan/dav2d
 [submodule "third_party/flac"]
 	path = third_party/flac
 	url = https://chromium.googlesource.com/chromium/deps/flac
@@ -162,10 +162,6 @@
 [submodule "third_party/fp16/src"]
 	path = third_party/fp16/src
 	url = https://chromium.googlesource.com/external/github.com/Maratyszcza/FP16
-[submodule "third_party/glib/src"]
-	path = third_party/glib/src
-	url = https://chromium.googlesource.com/external/gitlab.gnome.org/GNOME/glib
-	gclient-condition = checkout_linux and checkout_mutter
 [submodule "third_party/gsettings-desktop-schemas/src"]
 	path = third_party/gsettings-desktop-schemas/src
 	url = https://chromium.googlesource.com/external/gitlab.gnome.org/GNOME/gsettings-desktop-schemas
@@ -225,8 +221,8 @@
 [submodule "third_party/nlohmann_json/src"]
 	path = third_party/nlohmann_json/src
 	url = https://chromium.googlesource.com/external/github.com/nlohmann/json
-[submodule "third_party/jsoncpp/source"]
-	path = third_party/jsoncpp/source
+[submodule "third_party/jsoncpp/src"]
+	path = third_party/jsoncpp/src
 	url = https://chromium.googlesource.com/external/github.com/open-source-parsers/jsoncpp
 [submodule "third_party/junit/src"]
 	path = third_party/junit/src
@@ -294,9 +290,6 @@
 [submodule "third_party/ukey2/src"]
 	path = third_party/ukey2/src
 	url = https://chromium.googlesource.com/external/github.com/google/ukey2
-[submodule "third_party/cros-components/src"]
-	path = third_party/cros-components/src
-	url = https://chromium.googlesource.com/external/google3/cros_components
 [submodule "third_party/libdisplay-info/src"]
 	path = third_party/libdisplay-info/src
 	url = https://chromium.googlesource.com/external/gitlab.freedesktop.org/emersion/libdisplay-info
@@ -332,10 +325,6 @@
 [submodule "third_party/libsrtp"]
 	path = third_party/libsrtp
 	url = https://chromium.googlesource.com/chromium/deps/libsrtp
-[submodule "third_party/libunwindstack"]
-	path = third_party/libunwindstack
-	url = https://chromium.googlesource.com/chromium/src/third_party/libunwindstack
-	gclient-condition = checkout_android
 [submodule "third_party/libva-fake-driver/src"]
 	path = third_party/libva-fake-driver/src
 	url = https://chromium.googlesource.com/chromiumos/platform/libva-fake-driver
@@ -446,9 +435,6 @@
 [submodule "third_party/skia"]
 	path = third_party/skia
 	url = https://skia.googlesource.com/skia
-[submodule "third_party/smhasher/src"]
-	path = third_party/smhasher/src
-	url = https://chromium.googlesource.com/external/smhasher
 [submodule "third_party/snappy/src"]
 	path = third_party/snappy/src
 	url = https://chromium.googlesource.com/external/github.com/google/snappy
@@ -512,12 +498,6 @@
 [submodule "third_party/webgl/src"]
 	path = third_party/webgl/src
 	url = https://chromium.googlesource.com/external/khronosgroup/webgl
-[submodule "third_party/webgpu-cts/src"]
-	path = third_party/webgpu-cts/src
-	url = https://chromium.googlesource.com/external/github.com/gpuweb/cts
-[submodule "third_party/webpagereplay"]
-	path = third_party/webpagereplay
-	url = https://chromium.googlesource.com/webpagereplay
 [submodule "third_party/webrtc"]
 	path = third_party/webrtc
 	url = https://webrtc.googlesource.com/src

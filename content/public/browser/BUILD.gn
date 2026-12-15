@@ -153,10 +153,8 @@ source_set("browser_sources") {
     "devtools_frontend_host.h",
     "devtools_manager_delegate.cc",
     "devtools_manager_delegate.h",
-    "devtools_network_transaction_factory.h",
     "devtools_socket_factory.h",
     "digital_credentials_cross_device.h",
-    "digital_identity_interstitial_type.h",
     "digital_identity_provider.cc",
     "digital_identity_provider.h",
     "disallow_activation_reason.h",
@@ -280,6 +278,7 @@ source_set("browser_sources") {
     "navigation_throttle.cc",
     "navigation_throttle.h",
     "navigation_throttle_registry.h",
+    "navigation_ui_data.cc",
     "navigation_ui_data.h",
     "network_context_client_base.h",
     "network_quality_observer_factory.h",
@@ -320,7 +319,6 @@ source_set("browser_sources") {
     "picture_in_picture_window_controller.h",
     "platform_notification_context.h",
     "platform_notification_service.h",
-    "popup_menu.h",
     "pre_prefetch_handle.h",
     "pre_prefetch_service.h",
     "preconnect_manager.h",
@@ -345,7 +343,6 @@ source_set("browser_sources") {
     "prerender_web_contents_delegate.cc",
     "prerender_web_contents_delegate.h",
     "presentation_observer.h",
-    "presentation_receiver_flags.h",
     "presentation_request.cc",
     "presentation_request.h",
     "presentation_screen_availability_listener.h",
@@ -359,7 +356,6 @@ source_set("browser_sources") {
     "process_visibility_util.h",
     "push_messaging_service.cc",
     "push_messaging_service.h",
-    "reduce_accept_language_controller_delegate.h",
     "reload_type.h",
     "render_frame_host.h",
     "render_frame_host_receiver_set.h",
@@ -389,6 +385,7 @@ source_set("browser_sources") {
     "scoped_authenticator_environment_for_testing.h",
     "screen_orientation_delegate.h",
     "screenlock_observer.h",
+    "script_tool_continuation.h",
     "secure_payment_confirmation_utils.cc",
     "secure_payment_confirmation_utils.h",
     "security_principal.h",
@@ -484,7 +481,6 @@ source_set("browser_sources") {
     "usb_delegate.h",
     "user_browser_context.cc",
     "user_browser_context.h",
-    "user_level_memory_pressure_metrics.h",
     "video_capture_device_launcher.cc",
     "video_capture_device_launcher.h",
     "video_capture_service.h",
@@ -501,6 +497,8 @@ source_set("browser_sources") {
     "web_contents_capability_type.h",
     "web_contents_delegate.cc",
     "web_contents_delegate.h",
+    "web_contents_guard.cc",
+    "web_contents_guard.h",
     "web_contents_media_capture_id.cc",
     "web_contents_media_capture_id.h",
     "web_contents_observer.cc",
@@ -561,7 +559,6 @@ source_set("browser_sources") {
   }
 
   if (enable_cdm_provision_fetcher) {
-    sources += [ "provision_fetcher_factory.h" ]
   }
 
   if (is_linux || is_mac) {
@@ -717,6 +714,7 @@ source_set("browser_sources") {
 
   if (is_win) {
     sources += [ "ax_inspect_factory_win.cc" ]
+    deps += [ "//components/app_launch_prefetch" ]
   }
 
   if (use_atk) {
@@ -729,21 +727,16 @@ source_set("browser_sources") {
   }
 
   if (enable_oop_video_decoder) {
-    sources += [ "oop_video_decoder_factory.h" ]
     public_deps += [ "//media/mojo/mojom" ]
   }
 
   if (is_chromeos) {
     sources += [
       "chromeos/delegate_to_browser_gpu_service_accelerator_factory.h",
-      "lock_screen_storage.h",
-      "tts_controller_delegate_chromeos.cc",
-      "tts_controller_delegate_chromeos.h",
     ]
   }
 
   if (enable_smart_card) {
-    sources += [ "smart_card_delegate.h" ]
   }
 
   if (!is_android) {
@@ -759,11 +752,7 @@ source_set("browser_sources") {
 
   if (enable_vr) {
     sources += [
-      "browser_xr_runtime.h",
       "xr_install_helper.h",
-      "xr_integration_client.cc",
-      "xr_integration_client.h",
-      "xr_runtime_manager.h",
     ]
 
     public_deps += [
@@ -773,7 +762,6 @@ source_set("browser_sources") {
   }
 
   if (use_clang_profiling_inside_sandbox) {
-    sources += [ "profiling_utils.h" ]
   }
 }
 
@@ -787,10 +775,7 @@ if (is_android) {
   }
 
   java_cpp_enum("digital_identity_enum") {
-    sources = [
-      "digital_identity_interstitial_type.h",
-      "digital_identity_provider.h",
-    ]
+    sources = [ "digital_identity_provider.h" ]
   }
 
   java_cpp_enum("transfer_input_to_viz_result_enum") {

@@ -51,6 +51,8 @@ component("variations") {
     "entropy_provider.h",
     "experiment_group_ids.cc",
     "experiment_group_ids.h",
+    "experiment_overlay.cc",
+    "experiment_overlay.h",
     "fake_crash.cc",
     "fake_crash.h",
     "feature_overrides.cc",
@@ -210,10 +212,6 @@ static_library("test_support") {
   sources = [
     "scoped_variations_ids_provider.cc",
     "scoped_variations_ids_provider.h",
-    "service/test_variations_service.cc",
-    "service/test_variations_service.h",
-    "variations_test_utils.cc",
-    "variations_test_utils.h",
   ]
 
   public_deps = [

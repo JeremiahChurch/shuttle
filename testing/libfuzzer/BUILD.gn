@@ -31,33 +31,7 @@ buildflag_header("buildflags") {
 # template) to depend on libfuzzer_exports.h, which is needed for files
 # that define LLVMFuzzerInitialize.
 source_set("libfuzzer_exports") {
-  sources = [ "libfuzzer_exports.h" ]
-}
-
-# Temporary target for legacy reasons. Some third party repos explicitly
-# refer to libfuzzer_main though they should refer to fuzzer_engine_main
-# instead, and so do some infrastructure repos. We should migrate them
-# all to point to :fuzzing_engine_main instead.
-# TODO: remove this target once they've all migrated.
-source_set("libfuzzer_main") {
-  deps = [ ":is_a_fuzz_target" ]
-  testonly = true
   sources = []
-  if (use_libfuzzer) {
-    deps += [ "//third_party/libFuzzer:libfuzzer_main" ]
-    if (is_ios) {
-      deps +=
-          [ "//testing/libfuzzer/fuzzer_support_ios:fuzzing_engine_main_ios" ]
-    }
-  } else if (use_centipede) {
-    deps += [ "//third_party/fuzztest:centipede_runner_main" ]
-    data_deps = [
-      # Centipede based fuzzers require the centipede runner in order to fuzz.
-      "//third_party/fuzztest:centipede",
-    ]
-  } else {
-    sources += [ "unittest_main.cc" ]
-  }
 }
 
 if (fuzzing_engine_supports_custom_main) {
@@ -85,13 +59,6 @@ if (fuzzing_engine_supports_custom_main) {
       deps = [ "//testing/libfuzzer/fuzzilli:fuzzilli_driver" ]
     }
   }
-}
-
-# The currently selected fuzzing engine, providing a main() function.
-# Fuzzers should depend upon this.
-group("fuzzing_engine_main") {
-  deps = [ ":libfuzzer_main" ]
-  testonly = true
 }
 
 # Any fuzzer using any fuzzing engine. This will be used by infra scripts
@@ -153,7 +120,7 @@ if (use_fuzztest_wrapper) {
   # Unlike fuzztests themselves, this depends on :is_a_fuzz_target
   # so that the build jobs know to build all these.
   source_set("individual_fuzztest_wrapper") {
-    sources = [ "//testing/libfuzzer/fuzztest_wrapper.cpp" ]
+    sources = []
     deps = [
       ":buildflags",
       ":is_a_fuzz_target",
@@ -164,25 +131,19 @@ if (use_fuzztest_wrapper) {
 
 source_set("fuzztest_init_support") {
   testonly = true
-  sources = [
-    "fuzztest_init_helper.cc",
-    "fuzztest_init_helper.h",
-  ]
+  sources = []
 }
 
 source_set("disable_flaky_fuzztests_listener") {
   testonly = true
-  sources = [
-    "disable_flaky_fuzztests_listener.cc",
-    "disable_flaky_fuzztests_listener.h",
-  ]
+  sources = []
   deps = [ "//testing/gtest" ]
 }
 
 # Contains a static initializer which will arrange for fuzztests to be
 # registered. Usually invoked from testing/test.gni
 source_set("confirm_fuzztest_init") {
-  sources = [ "confirm_fuzztest_init.cc" ]
+  sources = []
   testonly = true
   deps = [
     ":disable_flaky_fuzztests_listener",
@@ -197,9 +158,4 @@ source_set("confirm_fuzztest_init") {
 }
 
 if (build_with_chromium) {
-  source_set("libfuzzer_base_wrappers") {
-    testonly = true
-    public = [ "libfuzzer_base_wrappers.h" ]
-    deps = [ "//base:compiler_specific" ]
-  }
 }

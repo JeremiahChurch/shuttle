@@ -145,7 +145,6 @@ if (is_android) {
     deps = [
       "//base:base_java",
       "//build/android:build_java",
-      "//third_party/android_deps:com_google_code_findbugs_jsr305_java",
       "//third_party/androidx:androidx_annotation_annotation_jvm_java",
       "//third_party/jni_zero:jni_zero_java",
     ]
@@ -157,6 +156,7 @@ if (is_android) {
   generate_jni("native_unittests_jni_headers") {
     testonly = true
     sources = javatest_sources_needing_jni
+    deps = [ ":jni_headers" ]
   }
 
   android_library("native_unittests_java") {

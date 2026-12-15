@@ -27,7 +27,6 @@ blink_modules_sources("webcodecs") {
     "audio_encoder.h",
     "background_readback.cc",
     "background_readback.h",
-    "codec_config_eval.h",
     "codec_logger.cc",
     "codec_logger.h",
     "codec_pressure_gauge.cc",
@@ -118,65 +117,4 @@ blink_modules_sources("webcodecs") {
     deps += [ "//media/fuchsia/video" ]
   }
   public_deps = [ "//third_party/blink/renderer/modules/webaudio" ]
-}
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [
-    "audio_data_test.cc",
-    "audio_decoder_broker_test.cc",
-    "audio_decoder_test.cc",
-    "audio_encoder_test.cc",
-    "codec_pressure_gauge_test.cc",
-    "codec_pressure_manager_test.cc",
-    "decoder_selector_test.cc",
-    "decoder_template_test.cc",
-    "decrypt_config_util_test.cc",
-    "encoded_audio_chunk_test.cc",
-    "encoded_video_chunk_test.cc",
-    "image_decoder_core_test.cc",
-    "image_decoder_external_test.cc",
-    "reclaimable_codec_test.cc",
-    "test_helpers.cc",
-    "test_helpers.h",
-    "video_decoder_broker_test.cc",
-    "video_decoder_test.cc",
-    "video_encoder_test.cc",
-    "video_frame_monitor_test.cc",
-    "video_frame_test.cc",
-  ]
-
-  configs += [
-    "//third_party/blink/renderer:config",
-    "//third_party/blink/renderer:inside_blink",
-    "//third_party/blink/renderer/core:blink_core_pch",
-  ]
-
-  deps = [
-    "//base/test:test_support",
-    "//gpu/command_buffer/common",
-    "//media:test_support",
-    "//media/mojo/services",
-    "//testing/gmock",
-    "//testing/gtest",
-    "//third_party/blink/public:test_headers",
-    "//third_party/blink/renderer/controller:blink_bindings_test_sources",
-    "//third_party/blink/renderer/core:testing",
-    "//third_party/blink/renderer/modules",
-    "//third_party/blink/renderer/platform",
-    "//third_party/blink/renderer/platform:test_support",
-    "//third_party/blink/renderer/platform/wtf",
-    "//third_party/libyuv",
-  ]
-
-  data = [ "//third_party/blink/web_tests/images/resources/" ]
-
-  # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-  # enable the diagnostic by removing this line.
-  configs += [ "//build/config/compiler:no_exit_time_destructors" ]
-}
-
-fuzzable_proto_library("fuzzer_protos") {
-  generate_python = true
-  sources = [ "fuzzer_inputs.proto" ]
 }

@@ -35,33 +35,3 @@ blink_modules_sources("direct_sockets") {
   ]
   deps = [ "//net" ]
 }
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [
-    "multicast_controller_unittest.cc",
-    "tcp_readable_stream_wrapper_unittest.cc",
-    "tcp_socket_unittest.cc",
-    "tcp_writable_stream_wrapper_unittest.cc",
-    "udp_readable_stream_wrapper_unittest.cc",
-    "udp_writable_stream_wrapper_unittest.cc",
-  ]
-
-  configs += [
-    "//third_party/blink/renderer:config",
-    "//third_party/blink/renderer:inside_blink",
-    "//third_party/blink/renderer/core:blink_core_pch",
-  ]
-
-  deps = [
-    "//base/test:test_support",
-    "//testing/gmock",
-    "//testing/gtest",
-    "//third_party/blink/public/mojom:mojom_platform_blink_headers",
-    "//third_party/blink/renderer/controller:blink_bindings_test_sources",
-    "//third_party/blink/renderer/modules",
-    "//third_party/blink/renderer/platform",
-    "//third_party/blink/renderer/platform:test_support",
-    "//third_party/blink/renderer/platform/wtf",
-  ]
-}

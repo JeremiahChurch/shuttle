@@ -1555,6 +1555,196 @@ clean merge, fork patches intact). Remove-only manifests and prune-deps: nothing
 (19/19), Mac dev out/Sccache 8,820 steps 3h32m (18/18), Linux dev MAGWIN 224 min (19/19 headless + X11).
 Review: `_docs/reviews/REVIEW-pr56-respin-159-76.md` (SH-Review, clean; the offline-pages throttle is Android-gated).
 
+## Fork commits 77-81 (2026-12-09, PR #59): prune leftovers
+
+Leftovers the earlier rounds queued, plus the standalone glic/AIM files (maintainer's call 2026-12-09). Remove-only.
+
+- **77** print-preview policies (`prune/policies-printpreview.txt`): DefaultPrinterSelection, PrintHeaderFooter,
+  PrintPdfAsImageAvailability/Default, PrinterTypeDenyList, PrintPreviewUseSystemDefaultPrinter,
+  PrintingAllowedBackgroundGraphicsModes, PrintingBackgroundGraphicsDefault, PrintingPaperSizeDefault,
+  PrintRasterizePdfDpi: their handlers are `ENABLE_PRINT_PREVIEW`-gated (off: `enable_pdf = false`) or nothing reads
+  the pref. With them: prefs, mappings, `printing_restrictions_policy_handler.{h,cc}`, `ParsePaperSizeDefault`,
+  `--use-system-default-printer`. Kept: PrintingEnabled, DisablePrintPreview, OopPrintDriversAllowed.
+  `print_view_manager.cc` (print-preview-only, never compiled) still names `kPrintRasterizePdfDpi`.
+- **78** Media Router residue: ShowCastIconInToolbar (`prune/policies-cast.txt`, GoogleCast group dir gone) and its
+  pref, the cast pin migration + `toolbar.pinned_cast_migration_complete`, `IDC_MEDIA_ROUTER_*` /
+  `kActionMediaRouter*`, `kColorMediaRouterIcon*`, six `media_router_*` vector icons. The context menu's
+  `IDC_ROUTE_MEDIA` stubs stay (merge anchors).
+- **79 + 79 fix** prune-strings: 769 unused messages; grdps emptied and removed with their `<part>`, gritdeps,
+  `components/strings/BUILD.gn` and OWNERS lines: pdf, enterprise, history_clusters, supervised_user, tab_resume,
+  contextual_cueing, contextual_tasks, password_manager_ui. Unused `drive-pdf` settings icons. Two prune-strings bugs
+  surfaced (TOOLING Gotchas).
+- **80** prune-deps: 17 never-fetched DEPS entries under removed paths (16 `checkout_src_internal`, glic e2e tests
+  `checkout_glic_e2e_tests`).
+- **81** standalone files nothing builds or includes: `glic_enums.mojom` (+ target),
+  `webui_glic_actor_task_icon_control.{cc,h}`, `contextual_cueing_metadata.proto`, `aim_eligibility_*.proto`. Kept,
+  still used: `glic_strings.grdp`, the glic actuation priority voter, Blink glic markers, the protos
+  `model_quality_service.proto` imports, histogram metadata (kept for every removed feature).
+
+- Verified: Linux dev (MAGWIN, 3132d5a5c2, incremental 13m48s) smoke-all 19/19 headless + X11, printToPDF; Mac dev
+  (out/Sccache, incremental 30m52s, 2,116 steps, compiles on sccache-dist) smoke-all 18/18, headless print-to-PDF.
+- Review: `_docs/reviews/REVIEW-prune-leftovers.md` (SH-Review, clean: 769 definitions / 725 IDs re-parsed, exactly 11
+  policy ids blanked, persisted-pref readers removed with them).
+- Also: MAGWIN leftover `third_party/webpagereplay/third_party/clang-format/script` deleted (maintainer OK).
+
+## Fork commit 82 (2026-12-09, PR #60): "+" agent tab selects about:blank in the omnibox
+
+Issue: after "+" in an agent tab the new blank tab's omnibox had focus with a stray caret in `about:blank`
+(`about:bla|nk`), so a pasted URL became a search. Upstream selects the omnibox text by default only for the NTP
+(`ShouldFocusLocationBarByDefault`), which is why Cmd+T (a plain NTP tab) was fine. `SessionManager::OpenTabForUser`
+now gives the window's omnibox a user-initiated focus (always select-all) after showing a blank user-opened tab ("+"
+on both tab strips, chrome://agents "Open tab"). MCP / session CDP allocate directly and don't take this path.
+Verified: reproduced and fixed on a separate Mac dev instance (cliclick + screenshots, maintainer's OK to use the
+screen), smoke-all Mac 18/18, Linux 19/19 headless + X11; SH-Review clean (`_docs/reviews/REVIEW-plus-tab-omnibox.md`).
+
+## Fork commits 83-85 (2026-12-10, branch `sh/prune-files`): test checkouts, unread files, Safe Browsing off
+
+Maintainer's calls 2026-12-09 (83, 84) and 2026-12-10 (85; "go as far as we can" before the next release).
+
+- **83** test/perf-only DEPS checkouts (`prune/test-checkouts.txt`): `third_party/webgpu-cts/src` (WebGPU CTS, run by
+  the web tests fork 76 removed) and `third_party/webpagereplay` (perf recording), with DEPS entries, recursedeps,
+  revision var, `.gitmodules` and OWNERS lines. GN reads only the in-tree `webgpu-cts/*.txt` lists, which stay; its
+  BUILD.gn still defines `compile_src` / `verify_gen_ts_dep_list` (off chrome's graph; next batch). ~1.2 GB per
+  checkout; the leftover directories were deleted on MAGWIN (never present on the Mac).
+- **84 + 84 fix** single code files neither build reads (`prune/unread-files.txt`, 7,901 `remove` lines): the
+  intersection of `unread-dirs.py --files cc,h,mm,mojom,proto,c,cpp,cxx,hpp,hh,inc,S,asm` on Mac out/Sccache (+ the
+  release config) and Linux out/Dev (`--no-official`), `third_party/rust` excluded (vendored crates stay whole). About
+  6,700 test/fuzz/mock sources whose targets fork 13 removed; the rest flag-off code (Reporting API, mDNS, print
+  backends, `cc/slim`, in-process GPU contexts, CDM/DRM storage, XR), other platforms (Windows, Android, tvOS, BSD,
+  AIX, ChromeOS files), unbuilt third_party parts (iamf_tools cli, libpng, lzma_sdk, crashpad, abseil/protobuf
+  extras), codelabs. −3.3M lines. `fix-gn-refs` removed 919 dangling GN lines; its first run also dropped 68
+  directory strings (protobuf import dir, opus/puffin include_dirs, ...) that "84 fix" restores (TOOLING Gotchas).
+  Kept: the 178 unread `.proto`/`.mojom` (gn gen evaluates their targets and fails on empty sources: next batch with
+  their targets), the PCH headers (`build/precompile.*`, Blink `precompile_*.h`: a Mac dev build without sccache
+  enables PCH). **84 fix 2** keeps 32 more files a release build reads (SH-Review F1): the release read set came from
+  `gn gen` without discovered headers, so release-only includes looked unread (Skia `sk_ref_cnt_ext_release.h`,
+  partition_alloc shim headers of non-component builds, files an old Mac release deps log lists). **84 fix 3**
+  restores `chrome/updater/tools/tag_main.cc` (the cloud VM's Mac official build links `tag_exe` for the DMG packaging,
+  `chrome/installer/mac:copies` -> `//chrome/updater/tools:tag`; no dev build reads it). 7,868 files removed.
+- **85** Safe Browsing off at build level (`safe_browsing_mode = 0` in `config/args-common.gn`). It was off by default
+  since fork 30 and did nothing without Google API keys; agent safety belongs in the MCP layer (a tool reply agents
+  read) rather than an interstitial. Compile fixes: `IsForceSaveToCloud` moved under
+  `SAFE_BROWSING_DOWNLOAD_PROTECTION`, `storage_key.h` included directly in the file system access permission
+  context. `chrome://safe-browsing` is gone (smoke-cdp list updated). **85 fix** (SH-Review F2): Settings > Security
+  drops the Safe Browsing section and dialog, `generated.safe_browsing` is read-only "off", the 8 Safe Browsing
+  policies go (`prune/policies-safe-browsing.txt`), `SafeBrowsingPolicyHandler` keeps only its static pref helpers.
+  The code mode 0 no longer reads (`chrome/browser/safe_browsing`, download protection, unrar, lzma_sdk parts) goes in
+  the next unread-files pass.
+
+- Verified: Mac dev (out/Sccache, 5c1d32791b) green, smoke-all 18/18 (after the home-tab probe fix 99f35f9d51),
+  printToPDF. Linux dev (MAGWIN out/Dev, 5c1d32791b) green, smoke-all 19/19 headless + X11, printToPDF. Release builds on the cloud VM (2026-12-10): Linux
+  (out/LinuxRelease, 3eb28d7faa) green, packaged, smoke-all 19/19 on the VM; Mac (out/Release) failed only on
+  `tag_exe` (84 fix 3), then green at 8b3940a844, smoke-all of the VM-built app 15/18: everything except the
+  agent-browser sidecar steps (not in an unsigned out/Release; `release-mac.sh` adds it at signing).
+- Review: `_docs/reviews/REVIEW-prune-files.md` (SH-Review): F1-F3 resolved, no code findings left; release builds
+  green on both platforms; 84 fix 3 reviewed, signed off 2026-12-10.
+
+## Fork commit 86 (2026-12-10, branch `sh/prune-86`): second unread pass with release read sets
+
+Maintainer's standing approval (all pruning until the next release). `prune/unread-86.txt`: `unread-dirs.py` (dirs and
+`--files` over code, .proto/.mojom, .py, .json, .js/.ts, .html/.css, .grd(p), .xtb, .png/.svg, .txt) on Mac
+out/Sccache plus the read sets of the cloud VM's Mac and Linux release builds (`--dump-read-set` there, deps logs
+included) and Linux out/Dev. 3,803 files / 75 MB: build/android + build/fuchsia, tools/clang rewriters and plugins,
+closure_compiler, upstream `docs/`, libdmg-hfsplus tests, other-arch codec configs (libvpx/libaom/dav1d), wayland
+protocols nobody builds, Safe Browsing code mode 0 left unread (download protection, db, realtime, ping manager,
+triggers, telemetry, phishing classifier), test and fuzzer scripts, PRESUBMITs. DEPS (`prune-deps.py`, `.gitmodules`):
+`docs/website`, `third_party/cros-components/src`, `glib/src`, `libunwind/src` (+ `libunwind_revision`),
+`smhasher/src`, `android_deps/cipd`. fix-gn-refs dropped the dangling GN lines (FIX lines left are in Android, Fuchsia,
+iOS and test templates gn never evaluates on our platforms).
+
+Kept on purpose: packaging (chrome/installer, mac_alias, ds_store, libdmg-hfsplus outside its tests, dpkg-shlibdeps),
+build/ outside android/fuchsia, buildtools, chrome/build (PGO profiles: LTO releases), chrome/app/theme (rebrand
+output), Blink PCH headers, `tools/clang/dsymutil` and `third_party/mig` (tools actions may run undeclared),
+`third_party/material_web_components` (node_modules import each other), .proto/.mojom (with their targets later),
+non-test .py/.txt/.json, and every .js/.ts/.html/.css a BUILD.gn lists: node/python actions (bundle_js, ts_library)
+read them without declaring inputs, so the read set misses them (436 restored; chromium-bidi `index.ts`: an empty
+ts_library fails gen). The removed checkouts' directories stay on disk until the maintainer says otherwise.
+
+- Verified: Mac `gn gen` (dev and release config) green, check-ninja-inputs 0 on chrome's graph (the release graph's 4
+  rustc-demangle files were already missing at 85, release builds green).
+- 86 fix (`ce42284937`): the Mac dev build failed on undeclared reads (grit `flattenhtml` of .grd/.grdp structures
+  and the CSS/images/sounds they pull in, rollup imports in `interstitial_large.js`). 72 files restored: a grep of
+  every kept .grd/.grdp/.html/.css/.js/.ts for the basename (dir/basename when not unique) of each deleted non-code
+  file, repeated until no new hits (restored CSS references more images). False hits (comments, `is_chromeos`
+  blocks, gen outputs of the same name, closure externs in gni lists) stay removed.
+- 86 fix 2 (`3782636478`, SH-Review): `tools/mac/icons/compile_car.py` (`rebrand.py apply` compiles `Assets.car`
+  with it; no build reads it) and `docs/shuttle/{logo.png,hero.gif}` (README assets; the only fork-added files 86
+  deleted). 86 fix 3 (`e4112b0537`): `content/browser/attribution_reporting/COMMON_METADATA`, mixed in by kept
+  DIR_METADATA files; the gclient hook `testing/generate_location_tags.py` failed on the VM's sync (local builds
+  never run hooks).
+- Verified at `e4112b0537`: Mac dev green + smoke 18/18; Linux dev green (SH-MagWin), smoke headless + X11 19/19,
+  printToPDF; VM gclient sync + hooks green, Mac release green (VM-app smoke 15/18: sidecar steps only, unsigned),
+  Linux release green + VM headless smoke 19/19. VM cost ~$0.76 (stockout retries free).
+- Review: SH-Review (`_docs/reviews/REVIEW-prune-86.md`): F1 (compile_car.py) resolved in fix 2; manifest audit clean
+  at fix 2 and fix 3 (no retained path matches a rule, every deletion covered).
+
+## Fork commit 87 + Chromium 160.0.8195.37 merge (2026-12-10/12, branch `sh/merge-160`)
+
+- 87 (`208001becc`, `a7c2f65fe2` Linux gen fix): test and fuzzer targets in Chromium-owned in-tree dirs
+  (prune-tests scope widened), 157 unread .proto/.mojom with 44 targets plus the webgpu-cts dir (`prune/unread-87.txt`;
+  159 schemas deleted in all, with `base/protobuf_hardening_test_support.proto` and `mojolpm.proto` via prune-tests;
+  `agentic_autofill.proto` restored in `3c5c8b2110`).
+- Merge `9724f8e75f` + fixes up to `055616f8d1`. Maintainer's feature calls (2026-12-11, `keep/drop as proposed`):
+  dropped Launchpad (NTP widget, WebUI, keyed service), voice settings, stream_transport, dino bookmark IPH/metrics,
+  `chrome.sidebar` extension API, Settings home page placeholder, signin-internals prefs tab, Gemma 4 files, Safe
+  Browsing CSD intelligent scan/host/service, GPM PIN service, flags `customize-chrome-refresh`,
+  `ntp-threads-rail-brandmark-overlay`, `api-contextual-tasks-private(-aba)`, extensions menu dismissal tracker. Kept:
+  WebMCP growth, WebDriver BiDi mapper (`third_party/chromium-bidi` src restored), login detection, Tab Copy Links,
+  history refresh, the new security/AI flags.
+- 4,769 upstream additions in dirs the fork had deleted removed; remove-only manifests rerun (56 files), prune-tests
+  (55 targets, 205 files); pruned-feature leftovers stubbed (waap window creation, Private Insights, HaTS hooks,
+  bookmarks menu search, enterprise proxy affiliation, legacy avatar migration).
+- Verified so far: Mac + Linux gn gen green, check-ninja-inputs 0 (release: the 4 known rustc-demangle files),
+  sweep-undeclared clean.
+- Build fixes (2026-12-11/12, Linux dev rounds 1-4 + link; Mac WebUI build_ts/lint_ts green): `3c5c8b2110`,
+  `bab49b8f86` (Linux notifications without web-app attribution), `300493ba0c`, `caac906a54`, `5e4591b965`. New
+  upstream uses of pruned features dropped (glic share-image flag, enterprise CDP attribution, isolated mode and data
+  protection gates, WebUI toolbar and location bar, AIM popup state, lens overlay image search, web-app navigation
+  data, guest/system profiles, AccountReconcilor lock, remote NTP origins and chrome-untrusted NTP grants, side panel
+  and NTP code cache maps, GPM PIN factory and account footnote, PolicyRefreshRate handler, Web History retry and
+  identity watcher, screen-AI canvas annotator, translate/actor BFCache hooks); `IsRegularProfile()` → not
+  off-the-record; 159 versions of `webauthn/shared_types.h` and `organizer_prefs`; restored upstream
+  `agentic_autofill.proto`, `xr_session_feature_set.h`, `chrome_request_presentation_time.d.ts`. Link fix
+  `5e4591b965` (ChromeRenderFrameObserver back to its 159 shape). Startup fix `de47e93960` + the SH-Review P3 follow-up:
+  160 dropped the legacy desktop avatars 0-25 from `LogProfileAvatar()` (NOTREACHED), so every avatar read and write
+  uses the placeholder `kShuttleAvatarIconIndex` = 26 (was 0; no avatar UI, no visible change). Linux dev green,
+  smoke-all 19/19 headless + X11. SH-Review `_docs/reviews/REVIEW-merge-160.md` (2026-12-12): pass, 2 P3 (avatar
+  writes, this count), both fixed. **87 fix 2** `25a1c3c233`: restored `//testing:run_isolated_script_test` (official
+  Linux gn gen needs it for `chrome_private_code_test`). Generation only: the two generated runners
+  (`chrome_private_code_test`, `private_code_failure_test`) can't run, because 86 removed 4 of the target's 8 pydeps
+  (`testing/scripts/common.py`, `testing/scripts/run_isolated_script_test.py`, `testing/test_env.py`, `testing/xvfb.py`);
+  the fork runs no Chromium test targets, so they stay removed (SH-Review 2026-12-14, P2 noted). **87 fix 3-5**
+  `24b02f5595`, `bb297ebe60`, `afeb7a11f4`: the session CDP filter checks Chromium 160's `Target.loadTarget` (loads an
+  unloaded tab by id, browser-wide) for tab ownership, also inside `Target.sendMessageToTarget` envelopes (recursive;
+  other Target/Browser commands, `Page.bringToFront` and `Target.activateTarget` refused there); smoke-isolation probes
+  it flat and wrapped (failed before each fix). SH-Review: pass. **Respin onto 160.0.8195.39** (merge `69b8a7b2d6`, V8
+  16.0.141.21; SH-Review: 0 findings). Linux release at `25a1c3c233`: green, smoke-all 24/24 headless + X11 + Wayland.
+  Mac dev build and Linux dev at the respin pending.
+
+## Fork commit 88 (2026-12-13/14, branch `sh/agent-cache-purge`): deleted agents purge their cache tree
+
+- Found on the lead's Mac: `~/Library/Caches/Shuttle/Default/Storage/ext` held 22 GB, 15 GB of it from 98 deleted
+  agents. `Profile::AsyncObliterateStoragePartition` only removes `<profile>/Storage/ext/shuttle-<id>`; the HTTP and
+  code caches live in the parallel cache tree (`chrome::GetUserCacheDirectory`: `~/Library/Caches`, `~/.cache`), which
+  nothing removed. The 98 leftovers were deleted by hand (maintainer's go, 2026-12-13).
+- **88** `ProfileRegistry` (`profile_registry.cc`): after obliterating, the agent's cache dir is renamed to
+  `<ext>/.shuttle-trash-<16 hex>` on the file sequence and deleted on a `BEST_EFFORT` / `CONTINUE_ON_SHUTDOWN` sequence
+  (the next start finishes it); the startup cleanup moves every `shuttle-<id>` cache dir without a registered agent
+  (deleted while loaded, crashes, older versions). The id stays reserved (`IsDeleting`) until Chromium's obliteration
+  and the rename finish; `create-agent` answers "still being deleted: retry in a second", and "still starting up"
+  until the startup cleanup is done (`ThrowawayCleanupDone` renamed `StartupCleanupDone`).
+- Fails closed: no link followed below the platform cache base; the tree must not be the profile's own `Storage/ext`
+  and must carry a `.shuttle-profile` owner marker naming this profile (claimed, dirs created, at the first start); a
+  marker naming another profile (Linux profiles sharing `XDG_CACHE_HOME`) or a lost simultaneous claim sets
+  `.shuttle-shared` and neither profile cleans the tree; only canonical ids; only dirs holding `def/` with cache entries
+  (`Cache`, `Code Cache`, GPU caches) are moved; any read error keeps the dir; only verified links are unlinked; the
+  marker is read as a regular file `O_NONBLOCK`. Not covered: a `--disk-cache-dir` override; POSIX only.
+- Commits `d92c8f7f26` (88), `113c6aafbf`, `b619a1198e`, `be2e49b5e2`, `c5da2d5723` (fix 1-4), rebased onto `main`
+  after PR #64. SH-Review `_docs/reviews/REVIEW-88-agent-cache-purge.md`: four rounds (same-id races, linked or
+  shared cache roots, shutdown backlog, unrelated trash, fail-open inspection, FIFO marker, unmarked fresh trees),
+  then pass. MacDev (cross-built on MAGWIN) green, smoke-all 23/23; a scripted check of 23 cases on a profile under
+  `Application Support` (TOOLING "Agent cache purge check").
+
 ## Hidden-tab WebAuthn with DevTools virtual authenticators
 
 Nothing removed. `content/browser/webauth/authenticator_common_impl.cc` keeps the

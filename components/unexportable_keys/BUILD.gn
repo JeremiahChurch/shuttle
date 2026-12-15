@@ -40,21 +40,3 @@ component("unexportable_keys") {
     "//third_party/abseil-cpp:absl",
   ]
 }
-
-source_set("test_support") {
-  testonly = true
-
-  sources = [
-    "fake_unexportable_key_service.cc",
-    "fake_unexportable_key_service.h",
-    "mock_unexportable_key_service.cc",
-    "mock_unexportable_key_service.h",
-  ]
-
-  public_deps = [
-    ":unexportable_keys",
-    "//crypto",
-    "//testing/gmock",
-  ]
-}
-

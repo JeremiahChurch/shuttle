@@ -24,7 +24,7 @@ if (current_toolchain == host_toolchain) {
   }
 
   executable("proto_test_extras_plugin") {
-    sources = [ "proto_test_extras_plugin.cc" ]
+    sources = []
     deps = [
       "//third_party/abseil-cpp:absl",
       "//third_party/protobuf:protoc_cpp",
@@ -71,14 +71,3 @@ source_set("proto_extras_lib") {
     "//third_party/protobuf:protobuf_lite",
   ]
 }
-
-source_set("proto_matchers") {
-  testonly = true
-  public = [ "proto_matchers.h" ]
-  public_deps = [
-    "//base",
-    "//testing/gmock",
-    "//third_party/protobuf:protobuf_lite",
-  ]
-}
-

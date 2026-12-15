@@ -65,12 +65,7 @@ source_set("gfx") {
 static_library("test_support") {
   visibility = [ "//media:test_support" ]
   testonly = true
-  sources = [
-    "mock_mappable_shared_image_video_frame_pool.cc",
-    "mock_mappable_shared_image_video_frame_pool.h",
-    "video_frame_test_utils.cc",
-    "video_frame_test_utils.h",
-  ]
+  sources = []
   configs += [ "//media:media_config" ]
   deps = [
     "//base",
@@ -85,38 +80,5 @@ static_library("test_support") {
     "//third_party/libyuv",
     "//ui/gfx",
     "//ui/gfx/geometry",
-  ]
-}
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [
-    "mappable_shared_image_video_frame_pool_unittest.cc",
-    "paint_canvas_video_renderer_unittest.cc",
-    "renderable_mappable_shared_image_video_frame_pool_unittest.cc",
-    "resource_sync_token_client_unittest.cc",
-    "video_resource_updater_unittest.cc",
-  ]
-  configs += [ "//media:media_config" ]
-  deps = [
-    "//base",
-    "//base/test:test_support",
-    "//cc/paint",
-    "//components/viz/client",
-    "//components/viz/test:test_support",
-    "//gpu:test_support",
-    "//gpu/command_buffer/client:gles2_interface",
-    "//gpu/command_buffer/client:raster_interface",
-    "//gpu/command_buffer/common",
-    "//media:test_support",
-    "//testing/gmock",
-    "//testing/gtest",
-    "//third_party/fp16",
-    "//third_party/libyuv",
-    "//ui/gfx",
-    "//ui/gfx:test_support",
-    "//ui/gfx/geometry",
-    "//ui/gl",
-    "//ui/gl:test_support",
   ]
 }

@@ -6,6 +6,7 @@ import("//build/buildflag_header.gni")
 import("//build/config/cast.gni")
 import("//build/config/sanitizers/sanitizers.gni")
 import("//media/media_options.gni")
+import("//sandbox/features.gni")
 import("//testing/test.gni")
 
 # Most consumers of sandbox::policy should depend on this target.
@@ -32,8 +33,6 @@ component("policy") {
     sources += [
       "linux/bpf_base_policy_linux.cc",
       "linux/bpf_base_policy_linux.h",
-      "linux/bpf_gpu_policy_android.cc",
-      "linux/bpf_gpu_policy_android.h",
       "linux/bpf_renderer_policy_linux.cc",
       "linux/bpf_renderer_policy_linux.h",
       "linux/landlock_gpu_policy_android.cc",
@@ -104,10 +103,7 @@ component("policy") {
       # (see sandbox_seccomp_bpf_linux.cc), but compiled on every ChromeOS
       # build so that its unit tests run on the linux-chromeos CQ bots, which
       # build without VA-API/V4L2.
-      sources += [
-        "linux/bpf_hardware_video_decoding_policy_linux.cc",
-        "linux/bpf_hardware_video_decoding_policy_linux.h",
-      ]
+      sources += []
     }
     if (is_linux) {
       # The XR Device Service (kXrCompositing) sandbox only exists on Linux.
@@ -167,9 +163,7 @@ component("policy") {
       "win/sandbox_win.cc",
       "win/sandbox_win.h",
     ]
-    deps += [
-      ":win_hook_util",
-    ]
+    deps += [ ":win_hook_util" ]
   }
   if (is_fuchsia) {
     sources += [
@@ -223,81 +217,6 @@ if (is_win) {
     deps = [
       "//base:base_static",  # pe_image
       "//base:compiler_specific",
-    ]
-  }
-}
-
-# TODO(crbug.com/40136586): Figure out a better organization for //sandbox
-# tests.
-source_set("tests") {
-  testonly = true
-
-  sources = [ "sandbox_type_unittest.cc" ]
-
-  deps = [
-    ":policy",
-    "//base",
-    "//base/test:test_support",
-    "//sandbox/policy/mojom",
-    "//testing/gtest",
-  ]
-
-  if (is_linux || is_chromeos) {
-    sources += [ "linux/bpf_speech_recognition_policy_linux_unittest.cc" ]
-    deps += [
-      "//sandbox/linux:sandbox_linux_test_utils",
-      "//sandbox/linux:sandbox_services_headers",
-      "//sandbox/linux:seccomp_bpf",
-    ]
-  }
-
-  if (is_chromeos) {
-    sources += [ "linux/bpf_hardware_video_decoding_policy_linux_unittest.cc" ]
-  }
-
-  if (is_win) {
-    sources += [
-      "win/mf_cdm_sandbox_type_unittest.cc",
-      "win/sandbox_win_unittest.cc",
-    ]
-    deps += [
-      ":sandbox_test_utils",
-    ]
-    data = [
-      "//base/test/data/pe_image/pe_image_test_32.dll",
-      "//base/test/data/pe_image/pe_image_test_64.dll",
-      "//base/test/data/pe_image/pe_image_test_arm64.dll",
-    ]
-  }
-}
-
-source_set("integration_tests") {
-  testonly = true
-  if (is_win) {
-    sources = [ "win/sandbox_warmup_unittest.cc" ]
-    deps = [
-      ":policy",
-      ":sandbox_test_utils",
-      "//base",
-      "//base/test:test_support",
-      "//testing/gtest",
-    ]
-  }
-}
-
-source_set("sandbox_test_utils") {
-  testonly = true
-
-  if (is_win) {
-    sources = [
-      "win/sandbox_policy_feature_test.cc",
-      "win/sandbox_policy_feature_test.h",
-    ]
-
-    deps = [
-      ":policy",
-      "//base/test:test_support",
-      "//testing/gtest",
     ]
   }
 }

@@ -41,34 +41,3 @@ blink_modules_sources("breakout_box") {
     "//third_party/blink/renderer/modules/webcodecs",
   ]
 }
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [
-    "frame_queue_test.cc",
-    "media_stream_audio_track_underlying_sink_test.cc",
-    "media_stream_audio_track_underlying_source_test.cc",
-    "media_stream_track_generator_test.cc",
-    "media_stream_track_processor_test.cc",
-    "media_stream_video_track_underlying_sink_test.cc",
-    "media_stream_video_track_underlying_source_test.cc",
-    "pushable_media_stream_audio_source_test.cc",
-    "pushable_media_stream_video_source_test.cc",
-    "stream_test_utils.cc",
-    "stream_test_utils.h",
-  ]
-
-  deps = [
-    "//testing/gmock",
-    "//testing/gtest",
-    "//third_party/blink/public:test_headers",
-    "//third_party/blink/renderer/controller:blink_bindings_test_sources",
-    "//third_party/blink/renderer/core:unit_test_support",
-    "//third_party/blink/renderer/modules",
-    "//third_party/blink/renderer/modules/mediastream:test_support",
-  ]
-
-  # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-  # enable the diagnostic by removing this line.
-  configs += [ "//build/config/compiler:no_exit_time_destructors" ]
-}

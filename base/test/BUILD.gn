@@ -23,12 +23,7 @@ import("//third_party/perfetto/gn/perfetto_cc_proto_descriptor.gni")
 
 static_library("test_config") {
   testonly = true
-  sources = [
-    "test_switches.cc",
-    "test_switches.h",
-    "test_timeouts.cc",
-    "test_timeouts.h",
-  ]
+  sources = []
   deps = [
     "//base",
     "//base:clang_profiling_buildflags",
@@ -48,91 +43,18 @@ rust_static_library("task_environment") {
   ]
 }
 
-rust_static_library("scoped_feature_list") {
-  testonly = true
-  sources = [ "scoped_feature_list.rs" ]
-  crate_root = "scoped_feature_list.rs"
-  cxx_bindings = [ "scoped_feature_list.rs" ]
-  allow_unsafe = true
-  deps = [
-    ":scoped_feature_list_shim",
-    "//base",
-    "//base:feature",
-    "//base/allocator/partition_allocator:raw_ptr",
-  ]
-}
-
-rust_static_library("histogram_tester") {
-  testonly = true
-  sources = [ "metrics/histogram_tester.rs" ]
-  crate_root = "metrics/histogram_tester.rs"
-  cxx_bindings = [ "metrics/histogram_tester.rs" ]
-  allow_unsafe = true
-  deps = [
-    ":histogram_tester_shim",
-    ":test_support",
-    "//base",
-    "//testing/gmock",
-  ]
-}
-
 source_set("task_environment_shim") {
   testonly = true
-  sources = [
-    "task_environment_rust_shim.cc",
-    "task_environment_rust_shim.h",
-  ]
+  sources = []
   deps = [
     ":test_support",
     "//base",
-  ]
-}
-
-source_set("scoped_feature_list_shim") {
-  testonly = true
-  sources = [
-    "scoped_feature_list_rust_shim.cc",
-    "scoped_feature_list_rust_shim.h",
-  ]
-  deps = [
-    ":test_support",
-    "//base",
-    "//base/allocator/partition_allocator:raw_ptr",
-  ]
-}
-
-source_set("histogram_tester_shim") {
-  testonly = true
-  sources = [
-    "metrics/histogram_tester_rust_shim.cc",
-    "metrics/histogram_tester_rust_shim.h",
-  ]
-  deps = [
-    ":test_support",
-    "//base",
-  ]
-}
-
-group("test_support_rust") {
-  testonly = true
-  public_deps = [
-    ":histogram_tester",
-    ":scoped_feature_list",
-    ":task_environment",
   ]
 }
 
 static_library("test_support") {
   testonly = true
   sources = [
-    "../memory/mock_memory_pressure_listener.cc",
-    "../memory/mock_memory_pressure_listener.h",
-    "../memory_coordinator/mock_memory_consumer.cc",
-    "../memory_coordinator/mock_memory_consumer.h",
-    "../memory_coordinator/scoped_memory_pressure_level_override.cc",
-    "../memory_coordinator/scoped_memory_pressure_level_override.h",
-    "../memory_coordinator/test_memory_consumer_registry.cc",
-    "../memory_coordinator/test_memory_consumer_registry.h",
     "../task/sequence_manager/test/fake_task.cc",
     "../task/sequence_manager/test/fake_task.h",
     "../task/sequence_manager/test/mock_time_domain.cc",
@@ -142,38 +64,10 @@ static_library("test_support") {
     "../task/sequence_manager/test/sequence_manager_for_test.cc",
     "../task/sequence_manager/test/sequence_manager_for_test.h",
     "../task/sequence_manager/test/test_task_time_observer.h",
-    "../timer/mock_timer.cc",
-    "../timer/mock_timer.h",
-    "allow_check_is_test_for_testing.h",
-    "bind.cc",
-    "bind.h",
-    "copy_only_int.cc",
-    "copy_only_int.h",
-    "gmock_callback_support.h",
-    "gmock_expected_support.h",
-    "gmock_move_support.h",
-    "gtest_links.cc",
-    "gtest_links.h",
-    "gtest_sub_test_results.cc",
-    "gtest_sub_test_results.h",
-    "gtest_tags.cc",
-    "gtest_tags.h",
-    "gtest_util.cc",
-    "gtest_util.h",
-    "gtest_xml_unittest_result_printer.cc",
-    "gtest_xml_unittest_result_printer.h",
-    "gtest_xml_util.cc",
-    "gtest_xml_util.h",
-    "icu_test_util.cc",
-    "icu_test_util.h",
-    "insecure_random_generator.cc",
-    "insecure_random_generator.h",
     "launcher/test_result.cc",
     "launcher/test_result.h",
     "launcher/test_results_tracker.h",
     "launcher/unit_test_launcher.h",
-    "manual_hang_watcher.cc",
-    "manual_hang_watcher.h",
     "metrics/action_variants_reader.cc",
     "metrics/action_variants_reader.h",
     "metrics/histogram_enum_reader.cc",
@@ -184,95 +78,6 @@ static_library("test_support") {
     "metrics/histogram_variants_reader.h",
     "metrics/user_action_tester.cc",
     "metrics/user_action_tester.h",
-    "mock_callback.h",
-    "mock_devices_changed_observer.cc",
-    "mock_devices_changed_observer.h",
-    "mock_entropy_provider.cc",
-    "mock_entropy_provider.h",
-    "mock_log.cc",
-    "mock_log.h",
-    "move_only_int.cc",
-    "move_only_int.h",
-    "multiprocess_test.h",
-    "null_task_runner.cc",
-    "null_task_runner.h",
-    "perf_log.cc",
-    "perf_log.h",
-    "perf_test_suite.cc",
-    "perf_test_suite.h",
-    "perf_time_logger.cc",
-    "perf_time_logger.h",
-    "power_monitor_test.cc",
-    "power_monitor_test.h",
-    "power_monitor_test_utils.cc",
-    "power_monitor_test_utils.h",
-    "protobuf_matchers.cc",
-    "protobuf_matchers.h",
-    "rectify_callback.h",
-    "rectify_callback_internal.h",
-    "repeating_test_future.h",
-    "run_until.cc",
-    "run_until.h",
-    "scoped_amount_of_physical_memory_override.cc",
-    "scoped_amount_of_physical_memory_override.h",
-    "scoped_block_tests_writing_to_special_dirs.cc",
-    "scoped_block_tests_writing_to_special_dirs.h",
-    "scoped_command_line.cc",
-    "scoped_command_line.h",
-    "scoped_feature_list.cc",
-    "scoped_feature_list.h",
-    "scoped_libc_timezone_override.cc",
-    "scoped_libc_timezone_override.h",
-    "scoped_mock_clock_override.cc",
-    "scoped_mock_clock_override.h",
-    "scoped_mock_time_message_loop_task_runner.cc",
-    "scoped_mock_time_message_loop_task_runner.h",
-    "scoped_not_fatal_until_severity_override.cc",
-    "scoped_not_fatal_until_severity_override.h",
-    "scoped_path_override.cc",
-    "scoped_path_override.h",
-    "scoped_run_loop_timeout.cc",
-    "scoped_run_loop_timeout.h",
-    "sequenced_task_runner_test_template.cc",
-    "sequenced_task_runner_test_template.h",
-    "simple_test_clock.cc",
-    "simple_test_clock.h",
-    "simple_test_tick_clock.cc",
-    "simple_test_tick_clock.h",
-    "task_environment.cc",
-    "task_environment.h",
-    "task_runner_test_template.cc",
-    "task_runner_test_template.h",
-    "test_discardable_memory_allocator.cc",
-    "test_discardable_memory_allocator.h",
-    "test_file_util.cc",
-    "test_file_util.h",
-    "test_future.h",
-    "test_future_internal.h",
-    "test_io_thread.cc",
-    "test_io_thread.h",
-    "test_message_loop.cc",
-    "test_message_loop.h",
-    "test_mock_time_task_runner.cc",
-    "test_mock_time_task_runner.h",
-    "test_pending_task.cc",
-    "test_pending_task.h",
-    "test_shared_memory_util.cc",
-    "test_shared_memory_util.h",
-    "test_simple_task_runner.cc",
-    "test_simple_task_runner.h",
-    "test_suite.cc",
-    "test_suite.h",
-    "test_suite_helper.cc",
-    "test_suite_helper.h",
-    "test_waitable_event.cc",
-    "test_waitable_event.h",
-    "thread_test_helper.cc",
-    "thread_test_helper.h",
-    "values_test_util.cc",
-    "values_test_util.h",
-    "with_feature_override.cc",
-    "with_feature_override.h",
   ]
 
   configs += [ "//build/config:precompiled_headers" ]
@@ -327,6 +132,8 @@ static_library("test_support") {
       "fake_iasync_operation_win.h",
       "file_path_reparse_point_win.cc",
       "file_path_reparse_point_win.h",
+      "scoped_message_pump_for_io_factory_win.cc",
+      "scoped_message_pump_for_io_factory_win.h",
       "scoped_os_info_override_win.cc",
       "scoped_os_info_override_win.h",
       "test_file_util_win.cc",
@@ -360,17 +167,11 @@ static_library("test_support") {
 
   if (is_mac) {
     frameworks = [ "AppKit.framework" ]
-    sources += [
-      "mock_chrome_application_mac.h",
-      "mock_chrome_application_mac.mm",
-      "test_file_util_mac.cc",
-    ]
+    sources += []
   }
 
   if (is_android) {
     sources += [
-      "../android/device_info_test_support.cc",
-      "../android/device_info_test_support.h",
       "android/content_uri_test_utils.cc",
       "android/content_uri_test_utils.h",
       "android/java_handler_thread_helpers.cc",
@@ -387,6 +188,7 @@ static_library("test_support") {
     deps += [
       ":base_unittests_jni_headers",
       ":test_support_jni_headers",
+      "//base:base_java_test_support_uncommon_jni",
     ]
   }
 
@@ -394,7 +196,6 @@ static_library("test_support") {
     sources += [
       "ios/wait_util.h",
       "ios/wait_util.mm",
-      "test_file_util_mac.cc",
       "test_listener_ios.h",
       "test_listener_ios.mm",
       "test_support_ios.h",
@@ -413,11 +214,7 @@ static_library("test_support") {
   }
 
   if (is_posix || is_fuchsia) {
-    sources += [
-      "scoped_locale.cc",
-      "scoped_locale.h",
-      "test_file_util_posix.cc",
-    ]
+    sources += []
   }
 
   if (is_fuchsia) {
@@ -429,7 +226,6 @@ static_library("test_support") {
     sources += [
       "../fuchsia/test_component_context_for_process.cc",
       "../fuchsia/test_component_context_for_process.h",
-      "fidl_matchers.h",
       "scoped_dev_zero_fuchsia.cc",
       "scoped_dev_zero_fuchsia.h",
     ]
@@ -445,12 +241,16 @@ static_library("test_support") {
       "launcher/test_launcher_tracer.h",
       "launcher/test_results_tracker.cc",
       "launcher/unit_test_launcher.cc",
-      "multiprocess_test.cc",
     ]
+    if (is_linux || is_chromeos) {
+      sources += [
+        "launcher/test_launcher_fork_server.cc",
+        "launcher/test_launcher_fork_server.h",
+      ]
+    }
   }
 
   sources += [
-    "../trace_event/trace_config_memory_test_util.h",
     "tracing/trace_event_analyzer.cc",
     "tracing/trace_event_analyzer.h",
     "tracing/trace_test_utils.cc",
@@ -467,10 +267,7 @@ static_library("test_support") {
 component("proto_test_support") {
   testonly = true
 
-  sources = [
-    "test_proto_loader.cc",
-    "test_proto_loader.h",
-  ]
+  sources = []
 
   defines = [ "PROTO_TEST_IMPLEMENTATION" ]
 
@@ -478,18 +275,6 @@ component("proto_test_support") {
     "//base",
     "//third_party/protobuf:protobuf_full",
   ]
-}
-
-proto_library("test_proto") {
-  sources = [ "test.proto" ]
-  cc_generator_options = "lite"
-}
-
-proto_library("test_proto_descriptor") {
-  sources = [ "test.proto" ]
-  generate_cc = false
-  generate_python = false
-  generate_descriptor = "test_proto.descriptor"
 }
 
 config("base_test_implementation") {
@@ -500,30 +285,15 @@ config("perf_test_config") {
   defines = [ "PERF_TEST" ]
 }
 
-# This is a source set instead of a static library because it seems like some
-# linkers get confused when "main" is in a static library, and if you link to
-# this, you always want the object file anyway.
-source_set("test_support_perf") {
-  testonly = true
-  sources = [ "run_all_perftests.cc" ]
-  deps = [
-    ":test_support",
-    "//base",
-    "//testing/gtest",
-  ]
-
-  public_configs = [ ":perf_test_config" ]
-}
-
 static_library("run_all_unittests") {
   testonly = true
-  sources = [ "run_all_unittests.cc" ]
+  sources = []
   deps = [ ":test_support" ]
 }
 
 # This shared library is dynamically loaded by ImmediateCrash unittests.
 shared_library("immediate_crash_test_helper") {
-  sources = [ "immediate_crash_test_helper.cc" ]
+  sources = []
 
   # Note: the helper has a header-only dependency on //base/immediate_helper.h.
   # However, the build rule intentionally omits an explicit //base dependency
@@ -547,29 +317,20 @@ shared_library("immediate_crash_test_helper") {
   }
 }
 
-# This shared library is dynamically loaded by NativeLibrary unittests.
-shared_library("test_shared_library") {
-  testonly = true
-  sources = [ "test_shared_library.cc" ]
-}
-
 if (is_ios) {
   ios_framework_bundle("test_shared_library_ios") {
     testonly = true
     output_name = "test_shared_library_ios"
     info_plist = "ios/native-library-Info.plist"
 
-    sources = [ "test_shared_library.cc" ]
+    sources = []
   }
 }
 
 if (is_fuchsia || is_linux || is_chromeos) {
   shared_library("malloc_wrapper") {
     testonly = true
-    sources = [
-      "malloc_wrapper.cc",
-      "malloc_wrapper.h",
-    ]
+    sources = []
   }
 }
 
@@ -587,7 +348,6 @@ if (is_android) {
     sources = [
       "android/java/src/org/chromium/base/MainReturnCodeResult.java",
       "android/java/src/org/chromium/base/MultiprocessTestClientLauncher.java",
-      "android/javatests/src/org/chromium/base/test/task/ThreadPoolTestHelpers.java",
     ]
   }
 
@@ -606,7 +366,6 @@ if (is_android) {
       "//base:process_launcher_java",
       "//base:virtual_document_path_java",
       "//testing/android/native_test:native_main_runner_java",
-      "//third_party/android_deps:com_google_code_findbugs_jsr305_java",
       "//third_party/jni_zero:jni_zero_java",
     ]
 
@@ -634,9 +393,7 @@ if (is_android) {
 
   android_aidl("test_support_java_aidl") {
     testonly = true
-    import_include = [
-      "android/java/src",
-    ]
+    import_include = [ "android/java/src" ]
     sources = [
       "android/java/src/org/chromium/base/ITestCallback.aidl",
       "android/java/src/org/chromium/base/ITestController.aidl",
@@ -658,21 +415,12 @@ if (is_android) {
 
   android_library("leak_canary_java") {
     testonly = true
-    sources = [
-    ]
+    sources = []
     deps = [
       ":leak_canary_test_resources",
       "//base:base_java_test_support",
       "//base:command_line_java",
       "//base:log_java",
-      "//third_party/android_deps:com_squareup_leakcanary_leakcanary_android_core_java",
-      "//third_party/android_deps:com_squareup_leakcanary_leakcanary_android_instrumentation_java",
-      "//third_party/android_deps:com_squareup_leakcanary_leakcanary_android_java",
-      "//third_party/android_deps:com_squareup_leakcanary_leakcanary_object_watcher_android_core_java",
-      "//third_party/android_deps:com_squareup_leakcanary_leakcanary_object_watcher_java",
-      "//third_party/android_deps:com_squareup_leakcanary_shark_android_java",
-      "//third_party/android_deps:com_squareup_leakcanary_shark_java",
-      "//third_party/android_deps:kotlin_stdlib_java",
       "//third_party/androidx:androidx_annotation_annotation_java",
       "//third_party/androidx:androidx_work_work_multiprocess_java",
       "//third_party/androidx:androidx_work_work_runtime_java",
@@ -692,14 +440,6 @@ if (is_ios) {
     frameworks = [ "UIKit.framework" ]
     configs += [ "//build/config/ios:xctest_config" ]
   }
-}
-
-# Trivial executable which outputs space-delimited argv to stdout,
-# used for testing.
-executable("test_child_process") {
-  testonly = true
-  sources = [ "test_child_process.cc" ]
-  deps = [ "//base" ]
 }
 
 perfetto_cc_proto_descriptor("gen_cc_chrome_track_event_descriptor") {
@@ -786,16 +526,13 @@ if (!is_component_build && is_mac) {
 }
 
 if (is_android) {
-  android_library("public_transit_java") {
+  java_group("public_transit_java") {
     testonly = true
 
     deps = [
       "//base:base_java",
       "//base:base_java_test_support",
       "//build/android:build_java",
-      "//third_party/android_deps:com_google_errorprone_error_prone_annotations_java",
-      "//third_party/android_deps:espresso_java",
-      "//third_party/android_deps:guava_android_java",
       "//third_party/androidx:androidx_annotation_annotation_java",
       "//third_party/androidx:androidx_core_core_java",
       "//third_party/androidx:androidx_fragment_fragment_java",
@@ -867,7 +604,6 @@ if (is_android) {
       "//base:base_junit_test_support",
       "//base:callback_java",
       "//base:log_java",
-      "//third_party/android_deps:com_google_errorprone_error_prone_annotations_java",
       "//third_party/google-truth:google_truth_java",
       "//third_party/junit",
     ]
@@ -880,13 +616,4 @@ if (is_android) {
       "android/javatests/src/org/chromium/base/test/transit/TransitionTimeoutUnitTest.java",
     ]
   }
-}
-
-source_set("fuzztest_support") {
-  testonly = true
-  sources = [ "fuzztest_support.h" ]
-  deps = [
-    "//base",
-    "//third_party/fuzztest:fuzztest_internal",
-  ]
 }

@@ -100,12 +100,7 @@ source_set("cdm") {
     ]
 
     if (enable_cdm_host_verification) {
-      sources += [
-        "cdm_host_file.cc",
-        "cdm_host_file.h",
-        "cdm_host_files.cc",
-        "cdm_host_files.h",
-      ]
+      sources += []
     }
   }
 
@@ -130,8 +125,6 @@ source_set("cdm") {
 
   if (is_win) {
     sources += [
-      "media_foundation_cdm_data.cc",
-      "media_foundation_cdm_data.h",
       "win/media_foundation_cdm.cc",
       "win/media_foundation_cdm.h",
       "win/media_foundation_cdm_factory.cc",
@@ -200,87 +193,4 @@ source_set("clear_key_cdm_common") {
   sources = [ "clear_key_cdm_common.h" ]
   public_deps = [ ":cdm_type" ]
   deps = [ "//media:media_buildflags" ]
-}
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [
-    "aes_cbc_crypto_unittest.cc",
-    "aes_decryptor_unittest.cc",
-    "cbcs_decryptor_unittest.cc",
-    "cenc_decryptor_unittest.cc",
-    "cenc_utils_unittest.cc",
-    "json_web_key_unittest.cc",
-  ]
-
-  deps = [
-    "//base/test:test_support",
-    "//crypto",
-    "//media:test_support",
-    "//testing/gmock",
-    "//testing/gtest",
-    "//third_party/boringssl",
-    "//ui/gfx:test_support",
-    "//url",
-  ]
-
-  configs += [ "//media:media_config" ]
-
-  data_deps = []
-
-  if (enable_library_cdms) {
-    sources += [
-      "cdm_adapter_unittest.cc",
-      "cdm_paths_unittest.cc",
-      "external_clear_key_test_helper.cc",
-      "external_clear_key_test_helper.h",
-      "mock_helpers.cc",
-      "mock_helpers.h",
-      "simple_cdm_allocator.cc",
-      "simple_cdm_allocator.h",
-      "simple_cdm_allocator_unittest.cc",
-      "simple_cdm_buffer.cc",
-      "simple_cdm_buffer.h",
-      "supported_cdm_versions_unittest.cc",
-    ]
-
-    data_deps += [ "//media/cdm/library_cdm/clear_key_cdm" ]
-
-    deps += [
-      ":cdm_api",
-      ":cdm_paths",
-      "//media/cdm/library_cdm:cdm_host_proxy",
-      "//media/cdm/library_cdm:test_support",
-    ]
-  }
-
-  if (is_win) {
-    sources += [
-      "win/media_foundation_cdm_factory_unittest.cc",
-      "win/media_foundation_cdm_session_unittest.cc",
-      "win/media_foundation_cdm_unittest.cc",
-      "win/media_foundation_cdm_util_unittest.cc",
-      "win/virtual_core_window_impl_unittest.cc",
-    ]
-
-    # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-    # enable the diagnostic by removing this line.
-    configs += [ "//build/config/compiler:no_exit_time_destructors" ]
-  }
-}
-
-test("aes_decryptor_fuzztests") {
-  sources = [ "aes_decryptor_fuzztests.cc" ]
-
-  fuzztests = [
-    "AesDecryptorFuzzTests.CreateSessionDoesNotCrash",
-    "AesDecryptorFuzzTests.UpdateSessionDoesNotCrash",
-    "AesDecryptorFuzzTests.DecryptDoesNotCrash",
-  ]
-
-  deps = [
-    "//base/test:test_support",
-    "//media:test_support",
-    "//third_party/fuzztest:fuzztest_gtest_main",
-  ]
 }

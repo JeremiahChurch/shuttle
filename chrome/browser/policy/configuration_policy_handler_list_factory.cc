@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -86,7 +87,6 @@
 #include "components/proxy_config/proxy_override_rules_policy_handler.h"
 #include "components/proxy_config/proxy_policy_handler.h"
 #include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/core/common/safe_browsing_policy_handler.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/search_engines/enterprise/default_search_policy_handler.h"
 #include "components/search_engines/search_engines_pref_names.h"
@@ -106,6 +106,7 @@
 #include "media/media_buildflags.h"
 #include "pdf/buildflags.h"
 #include "printing/buildflags/buildflags.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/public_buildflags.h"
 #include "ui/accessibility/accessibility_prefs.h"
 
@@ -154,11 +155,11 @@
 #include "chrome/browser/ash/policy/handlers/screen_capture_location_policy_handler.h"
 #include "chrome/browser/ash/policy/reporting/metrics_reporting/metric_reporting_prefs.h"
 #include "chrome/browser/ash/wallpaper_handlers/wallpaper_prefs.h"
-#include "chrome/browser/chromeos/reporting/metric_reporting_prefs.h"
 #include "chrome/browser/policy/default_geolocation_policy_handler.h"
 #include "chrome/browser/policy/device_login_screen_geolocation_access_level_policy_handler.h"
 #include "chrome/browser/policy/os_color_mode_policy_handler.h"
 #include "chrome/browser/policy/system_features_disable_list_policy_handler.h"
+#include "chromeos/ash/components/metrics_reporting/metric_reporting_prefs.h"
 #include "chromeos/ash/components/quickoffice/quickoffice_prefs.h"
 #include "chromeos/ash/components/settings/cros_settings_names.h"
 #include "chromeos/ash/experiences/arc/arc_prefs.h"
@@ -175,11 +176,15 @@
 #else
 #include "chrome/browser/policy/browser_signin_policy_handler.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/policy/restrict_signin_to_pattern_policy_handler.h"
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/extensions/extension_management_constants.h"
 #include "chrome/browser/extensions/policy_handlers.h"
 #include "chrome/browser/policy/extension_developer_mode_policy_handler.h"
+#include "extensions/browser/isolated_mode_extension_settings.h"
 #include "extensions/browser/pref_names.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
@@ -209,6 +214,10 @@
 #include "components/safe_browsing/content/common/file_type_policies/file_type_policies_prefs.h"
 #endif
 
+#if BUILDFLAG(IS_LINUX)
+#include "chrome/browser/policy/system_title_bar_enabled_policy_handler.h"
+#endif
+
 namespace policy {
 namespace {
 
@@ -224,15 +233,24 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kAdsSettingForIntrusiveAdsSites,
     prefs::kManagedDefaultAdsSetting,
     base::Value::Type::INTEGER },
+  { key::kAllowDinosaurEasterEgg,
+    prefs::kAllowDinosaurEasterEgg,
+    base::Value::Type::BOOLEAN },
   { key::kAudioCaptureAllowed,
     prefs::kAudioCaptureAllowed,
     base::Value::Type::BOOLEAN },
+  { key::kAudioCaptureAllowedUrls,
+    prefs::kAudioCaptureAllowedUrls,
+    base::Value::Type::LIST },
   { key::kAutoplayAllowed,
     prefs::kAutoplayAllowed,
     base::Value::Type::BOOLEAN },
   { key::kAutoplayAllowlist,
     prefs::kAutoplayAllowlist,
     base::Value::Type::LIST },
+  { key::kBuiltInAIAPIsEnabled,
+    policy_prefs::kBuiltInAIAPIsEnabled,
+    base::Value::Type::BOOLEAN },
   { key::kClipboardAllowedForUrls,
     prefs::kManagedClipboardAllowedForUrls,
     base::Value::Type::LIST },
@@ -260,17 +278,20 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kDefaultWebHidGuardSetting,
     prefs::kManagedDefaultWebHidGuardSetting,
     base::Value::Type::INTEGER },
+  { key::kDisable3DAPIs,
+    prefs::kDisable3DAPIs,
+    base::Value::Type::BOOLEAN },
   { key::kDisableScreenshots,
-    prefs::kDisableScreenshots,
+    policy_prefs::kDisableScreenshots,
     base::Value::Type::BOOLEAN },
   { key::kForcePermissionPolicyUnloadDefaultEnabled,
     policy_prefs::kForcePermissionPolicyUnloadDefaultEnabled,
     base::Value::Type::BOOLEAN},
-  { key::kDisableSafeBrowsingProceedAnyway,
-    prefs::kSafeBrowsingProceedAnywayDisabled,
-    base::Value::Type::BOOLEAN },
   { key::kDomainReliabilityAllowed,
     domain_reliability::prefs::kDomainReliabilityAllowedByPolicy,
+    base::Value::Type::BOOLEAN },
+  { key::kEnableOnlineRevocationChecks,
+    prefs::kCertRevocationCheckingEnabled,
     base::Value::Type::BOOLEAN },
   { key::kNotificationsAllowedForUrls,
     prefs::kManagedNotificationsAllowedForUrls,
@@ -296,15 +317,6 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     prefs::kOopPrintDriversAllowedByPolicy,
     base::Value::Type::BOOLEAN },
 #endif
-  { key::kSafeBrowsingAllowlistDomains,
-    prefs::kSafeBrowsingAllowlistDomains,
-    base::Value::Type::LIST },
-  { key::kSafeBrowsingEnabled,
-    prefs::kSafeBrowsingEnabled,
-    base::Value::Type::BOOLEAN },
-  { key::kSafeBrowsingProxiedRealTimeChecksAllowed,
-    prefs::kHashPrefixRealTimeChecksAllowedByPolicy,
-    base::Value::Type::BOOLEAN },
   { key::kSavingBrowserHistoryDisabled,
     prefs::kSavingBrowserHistoryDisabled,
     base::Value::Type::BOOLEAN },
@@ -322,6 +334,18 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kTabCaptureAllowedByOrigins,
     prefs::kTabCaptureAllowedByOrigins,
+    base::Value::Type::LIST },
+  { key::kVideoCaptureAllowed,
+    prefs::kVideoCaptureAllowed,
+    base::Value::Type::BOOLEAN },
+  { key::kVideoCaptureAllowedUrls,
+    prefs::kVideoCaptureAllowedUrls,
+    base::Value::Type::LIST },
+  { key::kWebRtcIPHandling,
+    prefs::kWebRTCIPHandlingPolicy,
+    base::Value::Type::STRING },
+  { key::kWebRtcIPHandlingUrl,
+    prefs::kWebRTCIPHandlingUrl,
     base::Value::Type::LIST },
   { key::kWindowCaptureAllowedByOrigins,
     prefs::kWindowCaptureAllowedByOrigins,
@@ -439,15 +463,9 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kAllowCrossOriginAuthPrompt,
     prefs::kAllowCrossOriginAuthPrompt,
     base::Value::Type::BOOLEAN },
-  { key::kAllowDinosaurEasterEgg,
-    prefs::kAllowDinosaurEasterEgg,
-    base::Value::Type::BOOLEAN },
   { key::kAmbientAuthenticationInPrivateModesEnabled,
     prefs::kAmbientAuthenticationInPrivateModesEnabled,
     base::Value::Type::INTEGER },
-  { key::kAudioCaptureAllowedUrls,
-    prefs::kAudioCaptureAllowedUrls,
-    base::Value::Type::LIST },
   { key::kAutoOpenAllowedForURLs,
     prefs::kDownloadAllowedURLsForOpenByPolicy,
     base::Value::Type::LIST },
@@ -528,9 +546,6 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kControlledFrameBlockedForUrls,
     prefs::kManagedControlledFrameBlockedForUrls,
     base::Value::Type::LIST },
-  { key::kDisable3DAPIs,
-    prefs::kDisable3DAPIs,
-    base::Value::Type::BOOLEAN },
 #if !BUILDFLAG(IS_CHROMEOS)
   { key::kEnableUnsafeSwiftShader,
     prefs::kEnableUnsafeSwiftShader,
@@ -538,9 +553,6 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 #endif
   { key::kEnableAuthNegotiatePort,
     prefs::kEnableAuthNegotiatePort,
-    base::Value::Type::BOOLEAN },
-  { key::kEnableOnlineRevocationChecks,
-    prefs::kCertRevocationCheckingEnabled,
     base::Value::Type::BOOLEAN },
   { key::kFetchKeepaliveDurationSecondsOnShutdown,
     prefs::kFetchKeepaliveDurationOnShutdown,
@@ -579,10 +591,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kUserFeedbackAllowed,
     prefs::kUserFeedbackAllowed,
     base::Value::Type::BOOLEAN },
-#if !BUILDFLAG(IS_ANDROID)
   { key::kRestrictYouTubeCookiesDeletion,
     prefs::kRestrictYouTubeCookiesDeletion,
     base::Value::Type::BOOLEAN },
+#if !BUILDFLAG(IS_ANDROID)
   { key::kInsecureContentAllowedForUrls,
     prefs::kManagedInsecureContentAllowedForUrls,
     base::Value::Type::LIST },
@@ -604,9 +616,6 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::LIST},
   { key::kPdfUseSkiaRendererEnabled,
     prefs::kPdfUseSkiaRendererEnabled,
-    base::Value::Type::BOOLEAN },
-  { key::kPdfViewerOutOfProcessIframeEnabled,
-    prefs::kPdfViewerOutOfProcessIframeEnabled,
     base::Value::Type::BOOLEAN },
 #endif  // BUILDFLAG(ENABLE_PDF)
   { key::kPromptOnMultipleMatchingCertificates,
@@ -659,24 +668,12 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kTaskManagerEndProcessEnabled,
     prefs::kTaskManagerEndProcessEnabled,
     base::Value::Type::BOOLEAN },
-  { key::kVideoCaptureAllowed,
-    prefs::kVideoCaptureAllowed,
-    base::Value::Type::BOOLEAN },
-  { key::kVideoCaptureAllowedUrls,
-    prefs::kVideoCaptureAllowedUrls,
-    base::Value::Type::LIST },
   { key::kWPADQuickCheckEnabled,
     prefs::kQuickCheckEnabled,
     base::Value::Type::BOOLEAN },
   { key::kWebAuthenticationRemoteProxiedRequestsAllowed,
     webauthn::pref_names::kRemoteProxiedRequestsAllowed,
     base::Value::Type::BOOLEAN },
-  { key::kWebRtcIPHandling,
-    prefs::kWebRTCIPHandlingPolicy,
-    base::Value::Type::STRING },
-  { key::kWebRtcIPHandlingUrl,
-    prefs::kWebRTCIPHandlingUrl,
-    base::Value::Type::LIST },
   { key::kWebRtcLocalIpsAllowedUrls,
     prefs::kWebRtcLocalIpsAllowedUrls,
     base::Value::Type::LIST },
@@ -769,9 +766,6 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
      || BUILDFLAG(IS_MAC)
   { key::kRequireOnlineRevocationChecksForLocalAnchors,
     prefs::kCertRevocationCheckingRequiredLocalAnchors,
-    base::Value::Type::BOOLEAN },
-  { key::kSafeBrowsingSurveysEnabled,
-    prefs::kSafeBrowsingSurveysEnabled,
     base::Value::Type::BOOLEAN },
 #endif  // #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
         // || BUILDFLAG(IS_WIN)  || BUILDFLAG(IS_MAC)
@@ -878,6 +872,9 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kChromeVariations,
     variations::prefs::kVariationsRestrictionsByPolicy,
+    base::Value::Type::INTEGER },
+  { key::kDiskCacheSize,
+    prefs::kDiskCacheSize,
     base::Value::Type::INTEGER },
   { key::kMetricsReportingEnabled,
     metrics::prefs::kMetricsReportingEnabled,
@@ -1087,23 +1084,12 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kStrictMimetypeCheckForWorkerScriptsEnabled,
     prefs::kStrictMimetypeCheckForWorkerScriptsEnabled,
     base::Value::Type::BOOLEAN},
-#if !BUILDFLAG(IS_ANDROID)
-  { key::kSafeBrowsingDeepScanningEnabled,
-    prefs::kSafeBrowsingDeepScanningEnabled,
-    base::Value::Type::BOOLEAN },
-#endif  // BUILDFLAG(IS_ANDROID)
   { key::kAllowBackForwardCacheForCacheControlNoStorePageEnabled,
     policy_prefs::kAllowBackForwardCacheForCacheControlNoStorePageEnabled,
     base::Value::Type::BOOLEAN},
   { key::kShowFullUrlsInAddressBar,
     omnibox::kPreventUrlElisionsInOmnibox,
     base::Value::Type::BOOLEAN },
-  { key::kXSLTEnabled,
-    policy_prefs::kXSLTEnabled,
-    base::Value::Type::BOOLEAN},
-  { key::kStandardizedBrowserZoomEnabled,
-    policy_prefs::kStandardizedBrowserZoomEnabled,
-    base::Value::Type::BOOLEAN},
   { key::kRestrictBackgroundFetchFromServiceWorkerEnabled,
     policy_prefs::kRestrictBackgroundFetchFromServiceWorkerEnabled,
     base::Value::Type::BOOLEAN},
@@ -1190,14 +1176,6 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
 #endif
 
-  { key::kWebAudioOutputBufferingEnabled,
-    prefs::kWebAudioOutputBufferingEnabled,
-    base::Value::Type::BOOLEAN },
-#if !BUILDFLAG(IS_ANDROID)
-  { key::kBuiltInAIAPIsEnabled,
-    policy_prefs::kBuiltInAIAPIsEnabled,
-    base::Value::Type::BOOLEAN },
-#endif  // BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   { key::kNTPFooterManagementNoticeEnabled,
     prefs::kNTPFooterManagementNoticeEnabled,
@@ -1285,14 +1263,23 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
         entry.policy_name, entry.preference_path, entry.value_type));
   }
 
+  for (const auto& entry :
+       blink::features::GetEnterprisePolicyFeatureEntries()) {
+    Schema policy_schema = chrome_schema.GetKnownProperty(entry.policy_name);
+    if (!policy_schema.valid()) {
+      continue;
+    }
+    CHECK_EQ(policy_schema.type(), base::Value::Type::BOOLEAN);
+    handlers->AddHandler(std::make_unique<SimplePolicyHandler>(
+        entry.policy_name, entry.pref_name, base::Value::Type::BOOLEAN));
+  }
+
   // Policies for all platforms - Start
   handlers->AddHandler(
       std::make_unique<
           LocalNetworkAccessIpAddressSpaceOverridesPolicyHandler>());
   handlers->AddHandler(std::make_unique<DefaultSensorsSettingPolicyHandler>());
   handlers->AddHandler(std::make_unique<DefaultSearchPolicyHandler>());
-  handlers->AddHandler(
-      std::make_unique<safe_browsing::SafeBrowsingPolicyHandler>());
   handlers->AddHandler(
       std::make_unique<URLAllowlistPolicyHandler>(key::kURLAllowlist));
   handlers->AddHandler(
@@ -1661,8 +1648,34 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
       key::kExtensionUnpublishedAvailability,
       extensions::pref_names::kExtensionUnpublishedAvailability,
       /*min=*/0, /*max=*/1, /*clamp=*/false));
+  handlers->AddHandler(std::make_unique<IntRangePolicyHandler>(
+      key::kIsolatedModeUserInstalledExtensionsSettings,
+      extensions::pref_names::kIsolatedModeUserInstalledExtensionsSettings,
+      /*min=*/
+      std::to_underlying(
+          extensions::IsolatedModeUserInstalledExtensionsSetting::
+              kEnabledByDefault),
+      /*max=*/
+      std::to_underlying(
+          extensions::IsolatedModeUserInstalledExtensionsSetting::kMaxValue),
+      /*clamp=*/false));
+  handlers->AddHandler(std::make_unique<IntRangePolicyHandler>(
+      key::kIsolatedModeForceInstalledExtensionsSettings,
+      extensions::pref_names::kIsolatedModeForceInstalledExtensionsSettings,
+      /*min=*/
+      std::to_underlying(
+          extensions::IsolatedModeForceInstalledExtensionsSetting::
+              kAlwaysEnabled),
+      /*max=*/
+      std::to_underlying(
+          extensions::IsolatedModeForceInstalledExtensionsSetting::kMaxValue),
+      /*clamp=*/false));
   handlers->AddHandler(std::make_unique<ExtensionDeveloperModePolicyHandler>());
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
+#if BUILDFLAG(IS_LINUX)
+  handlers->AddHandler(std::make_unique<SystemTitleBarEnabledPolicyHandler>());
+#endif  // BUILDFLAG(IS_LINUX)
 
 
   handlers->AddHandler(std::make_unique<URLSchemeListPolicyHandler>(

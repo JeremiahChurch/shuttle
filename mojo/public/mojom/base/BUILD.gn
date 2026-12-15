@@ -52,10 +52,7 @@ mojom_component("base") {
   ]
 
   if (is_win) {
-    sources += [
-      "logfont_win.mojom",
-      "wstring.mojom",
-    ]
+    sources += [ "logfont_win.mojom" ]
   }
   enabled_features = []
   if (is_win) {
@@ -652,8 +649,7 @@ mojom_component("base") {
             cpp = "::base::android::ApplicationState"
           },
         ]
-        traits_headers =
-            [ "//mojo/public/cpp/base/application_state_mojom_traits.h" ]
+        traits_headers = []
         traits_public_deps = [
           "//base",
           "//mojo/public/cpp/base:typemap_traits",
@@ -687,7 +683,7 @@ mojom_component("base") {
             cpp = "::std::wstring"
           },
         ]
-        traits_headers = [ "//mojo/public/cpp/base/wstring_mojom_traits.h" ]
+        traits_headers = []
         traits_public_deps = [
           "//base",
           "//mojo/public/cpp/base",

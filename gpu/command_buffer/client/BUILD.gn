@@ -124,11 +124,6 @@ source_set("gles2_cmd_helper_sources") {
 }
 
 gles2_c_lib_source_files = [
-  "gles2_c_lib.cc",
-  "gles2_c_lib_autogen.h",
-  "gles2_c_lib_export.h",
-  "gles2_lib.cc",
-  "gles2_lib.h",
 ]
 
 gles2_implementation_source_files = [
@@ -274,6 +269,7 @@ source_set("raster_sources") {
     "//gpu/command_buffer/common:gles2",
     "//gpu/command_buffer/common:gles2_utils",
     "//gpu/command_buffer/common:raster",
+    "//skia",
     "//ui/base:features",
     "//ui/gfx:color_space",
     "//ui/gfx/geometry",

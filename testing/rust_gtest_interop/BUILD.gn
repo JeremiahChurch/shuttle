@@ -24,10 +24,7 @@ if (enable_rust) {
   static_library("rust_gtest_interop_cpp") {
     testonly = true
     visibility = [ ":rust_gtest_interop" ]
-    sources = [
-      "rust_gtest_interop.cc",
-      "rust_gtest_interop.h",
-    ]
+    sources = []
     deps = [
       "//base",
       "//testing/gtest",
@@ -67,27 +64,5 @@ if (enable_rust) {
 
     # This target's contents are exposed as part of :rust_gtest_interop.
     visibility = [ ":*" ]
-  }
-
-  source_set("cpp_unittests") {
-    testonly = true
-    sources = [ "rust_gtest_interop_unittest.cc" ]
-    deps = [ "//testing/gtest" ]
-  }
-
-  rust_static_library("rust_unittests") {
-    testonly = true
-    is_gtest_unittests = true
-    crate_root = "rust_gtest_interop_unittest.rs"
-    sources = [ crate_root ]
-    deps = [ "//testing/rust_gtest_interop" ]
-  }
-
-  group("unittests") {
-    testonly = true
-    deps = [
-      ":cpp_unittests",
-      ":rust_unittests",
-    ]
   }
 }

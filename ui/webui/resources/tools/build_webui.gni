@@ -34,7 +34,6 @@ if (is_chromeos) {
   ash_folders = [
     # Source code folders
     "//ash/webui",
-    "//chrome/browser/resources/ash",
     "//chrome/browser/resources/chromeos",
     "//chrome/browser/resources/dlp_internals",
     "//ui/file_manager",
@@ -596,7 +595,6 @@ template("build_webui") {
         "//chrome/browser/resources/certificate_manager",
         "//chrome/browser/resources/certificate_viewer",
         "//chrome/browser/resources/components",
-        "//chrome/browser/resources/conflicts",
         "//chrome/browser/resources/device_log",
         "//chrome/browser/resources/downloads",
         "//chrome/browser/resources/history",
@@ -609,7 +607,6 @@ template("build_webui") {
         "//chrome/browser/resources/sandbox_internals",
         "//chrome/browser/resources/settings",
         "//chrome/browser/resources/settings_shared",
-        "//chrome/browser/resources/webapks",
         "//components/crash/core/browser/resources",
         "//components/download/resources/download_internals",
         "//components/metrics/debug",
@@ -785,6 +782,8 @@ template("build_webui") {
         output_dir = grit_output_dir
 
         deps = [ ":$generate_code_cache_grd_target_name" ]
+
+        # TODO(crbug.com/584115494): Remove once grit() adds this dependency.
         public_deps = [ "//ui/base:webui_resource_path" ]
       }
     }
@@ -870,6 +869,8 @@ template("build_webui") {
       enable_input_discovery_for_gn_analyze = false
       source = "$target_gen_dir/resources.grd"
       deps = [ ":$generate_grd_target_name" ]
+
+      # TODO(crbug.com/584115494): Remove once grit() adds this dependency.
       public_deps = [ "//ui/base:webui_resource_path" ]
 
       outputs = [

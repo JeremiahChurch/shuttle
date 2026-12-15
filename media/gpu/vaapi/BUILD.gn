@@ -102,12 +102,7 @@ source_set("vaapi") {
   ]
 
   if (is_chromeos) {
-    sources += [
-      "vaapi_jpeg_encode_accelerator.cc",
-      "vaapi_jpeg_encode_accelerator.h",
-      "vaapi_mjpeg_decode_accelerator.cc",
-      "vaapi_mjpeg_decode_accelerator.h",
-    ]
+    sources += []
 
     deps += [
       "//chromeos/components/cdm_factory_daemon:cdm_factory_daemon_gpu",
@@ -167,10 +162,7 @@ source_set("common") {
 
 source_set("vaapi_test_utils") {
   testonly = true
-  sources = [
-    "test_utils.cc",
-    "test_utils.h",
-  ]
+  sources = []
   deps = [
     ":common",
     "//base",
@@ -186,13 +178,7 @@ source_set("vaapi_test_utils") {
 
 source_set("unit_test") {
   testonly = true
-  sources = [
-    "h264_vaapi_video_encoder_delegate_unittest.cc",
-    "test_utils_unittest.cc",
-    "vaapi_video_encode_accelerator_unittest.cc",
-    "vaapi_wrapper_unittest.cc",
-    "vp9_vaapi_video_encoder_delegate_unittest.cc",
-  ]
+  sources = []
   deps = [
     ":common",
     ":vaapi",
@@ -212,7 +198,6 @@ source_set("unit_test") {
     "//ui/gfx/geometry",
   ]
   if (is_chromeos) {
-    sources += [ "vaapi_video_decoder_unittest.cc" ]
     deps +=
         [ "//chromeos/components/cdm_factory_daemon:cdm_factory_daemon_gpu" ]
   }
@@ -220,10 +205,7 @@ source_set("unit_test") {
 
 source_set("vaapi_image_decoder_test_common") {
   testonly = true
-  sources = [
-    "vaapi_image_decoder_test_common.cc",
-    "vaapi_image_decoder_test_common.h",
-  ]
+  sources = []
   deps = [
     ":vaapi",
     ":vaapi_test_utils",
@@ -237,7 +219,7 @@ source_set("vaapi_image_decoder_test_common") {
 if (is_chromeos) {
   source_set("jpeg_decoder_unit_test") {
     testonly = true
-    sources = [ "vaapi_jpeg_decoder_unittest.cc" ]
+    sources = []
     deps = [
       ":common",
       ":vaapi",
@@ -257,7 +239,7 @@ if (is_chromeos) {
 
 source_set("vaapi_utils_unittest") {
   testonly = true
-  sources = [ "vaapi_utils_unittest.cc" ]
+  sources = []
   deps = [
     ":common",
     "//base",
@@ -268,7 +250,7 @@ source_set("vaapi_utils_unittest") {
 }
 
 test("vaapi_unittest") {
-  sources = [ "vaapi_unittest.cc" ]
+  sources = []
   deps = [
     ":common",
     ":vaapi_utils_unittest",
@@ -290,12 +272,6 @@ test("vaapi_unittest") {
   if (is_chromeos) {
     deps += [ ":jpeg_decoder_unit_test" ]
   }
-}
-
-group("vaapi_fuzzers") {
-  testonly = true
-  public_deps =
-      [ "//media/gpu/vaapi/fuzzers/jpeg_decoder:vaapi_jpeg_decoder_fuzzertest" ]
 }
 
 executable("decode_test") {

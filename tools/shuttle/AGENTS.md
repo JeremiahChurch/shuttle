@@ -43,6 +43,12 @@ commit removed, what is kept on purpose), `docs/LINUX.md`, `docs/BRANDING.md` (i
 
 ## Build
 
+- **Release and other full or near-full builds go to the cloud build VM**, not the Mac or the Linux host:
+  `cloud-build/scripts/xbuild-run.sh <mac|mac-lto|linux|linux-lto> [--committed]` (gclient root, private; starts the
+  stopped GCP Spot VM, syncs the checkout, builds, fetches the result, stops the VM; `docs/MAC-CROSS-GCP.md` there).
+  A clean Mac official build takes ~15 min on c4d-highcpu-192 (~$0.75), against hours on the Mac + sccache-dist or the
+  Linux host. Local builds (`build-sccache.sh`, `build-linux.sh`) are for incremental dev builds and smoke tests.
+  Ask the maintainer first, as for every build.
 - `config/args-common.gn` + `config/args-{dev,release}.gn` are **the** GN args (Linux adds `args-linux.gn`).
 - `scripts/build.sh [dev|release] [autoninja args]`: writes the args into `out/Dev` / `out/Release`, runs `gn gen` when
   they change, builds the `chrome` target, logs to `$SHUTTLE_ROOT/logs/build-<Dir>.log`, ends with `BUILD EXIT <rc>`.
@@ -86,10 +92,12 @@ then surgery (parallel workers need file ownership and a shared brief), then one
 smoke test, and one commit. Details and every gotcha: `docs/TOOLING.md`.
 
 Prune and fix tools: `prune.py` (manifest-driven deletion; manifests in `prune/`), `unread-dirs.py` (dirs no build
-reads, manifest check per platform), `prune-deps.py` (DEPS entries under removed paths), `prune-tests.py` (testonly GN
+reads, `--files` for single unread files, manifest check per platform, `--dump-read-set` / `--read-list` to combine
+read sets of other hosts and release builds), `prune-deps.py` (DEPS entries under removed paths), `prune-tests.py` (testonly GN
 targets), `prune-policies.py`, `prune-strings.py`, `prune-locales.py` (en-US-only UI), `fix-gn-refs.py`,
 `gn-fix-loop.py`, `delete-classes.py`, `scan-webui-imports.py`, `syntax-check-file.sh`,
-`add-include.py`, `restore-includes.py`, `restore-strings.py`.
+`add-include.py`, `restore-includes.py`, `restore-strings.py`, `sweep-undeclared.py` (deleted non-code files kept
+files still name: undeclared readers a read set misses; run before building any read-set prune).
 
 ## After an upstream merge
 
@@ -101,15 +109,19 @@ Worked for 154 → 155 (first merge, 2026-10-14; log in TOOLING "Upstream merges
    sub-agents per area with a shared brief and `scripts/merge-hunks.py show|take` (compact hunks). Keep DEPS
    `version_file`s (gclient reads them even when unused). Respin onto the full-stable tag before building.
 2. `gclient sync -j 4` from the gclient root (default -j hits googlesource HTTP 429).
-3. Delete upstream additions in directories the fork deleted entirely; judge brand-new dirs; rerun `prune/m155.txt`
+3. Delete upstream additions in directories the fork deleted entirely (they merge without conflicts: diff
+   `--diff-filter=A <base> chromium` against dirs absent at `github/main`, TOOLING 160 log); judge brand-new dirs; rerun `prune/m155.txt`
    and other remove-only manifests (`prune/unread.txt`, `prune/third-party-data.txt`), then `scripts/prune-deps.py
    --apply prune/*.txt` (a DEPS conflict: take upstream's DEPS, keep the V8 lines, rerun it) and, after the green
    build, `scripts/unread-dirs.py` for new unread dirs (`--check` on Mac and Linux before applying).
 4. `scripts/prune-locales.py --apply`, `scripts/rebrand.py apply --apply` (keep main's rendered assets if only bytes differ).
    New major: bump `config/mojom-salt.txt` to the new `MAJOR` (release builds refuse a stale salt).
 5. `scripts/gn-fix-loop.py` (dry run), then `--apply` until `gn gen` passes; then `scripts/prune-tests.py --apply`, `fix-gn-refs.py --apply`.
+   Linux evaluates branches the Mac gen never sees: SH-MagWin's `gn gen` + `check-ninja-inputs.py` before building.
 5b. Before step 5's loop: `gn format --dry-run` over all merge-touched .gn/.gni (orphan hunks of deleted test
    targets), live targets the clean merge dropped (main ∩ upstream target names), new upstream test targets by hand.
+5c. CDP protocol additions: diff `third_party/blink/public/devtools_protocol/` old vs new snapshot; every new command
+   taking a `targetId` or acting browser-wide needs a decision in `session_cdp_filter.cc` (TOOLING gotcha, 160).
 6. `scripts/check-ninja-inputs.py` (missing inputs on chrome's graph; restore from `chromium` only if used), the
    undefined-IDS_ and reformat sweeps (TOOLING "Upstream merges"), then a `-k 0` build.
 7. Once the merge is green and on `main`: move `main` with `git checkout -B main github/main` (checking out the old
@@ -143,7 +155,8 @@ never close the browser, local pages only (anything needing the internet skips u
 | `smoke-push.mjs` | opt-in `push`: Web Push subscribe (needs `SHUTTLE_SMOKE_NET=1`, 30-90 s) |
 | `check-automation.mjs [udd]` | opt-in `automation` (own launch, `--enable-automation`): no prompt, no infobar, `navigator.webdriver` false |
 
-`scripts/linux-nsw-check.sh` stays a manual Linux helper (`docs/LINUX.md`).
+`scripts/linux-nsw-check.sh` stays a manual Linux helper (`docs/LINUX.md`); `scripts/check-cache-purge.sh <binary>` is
+the manual check for fork 88's cache purge (needs a profile in the real app-data dir; TOOLING).
 
 Helpers: `scripts/test-browser.sh [close]` (manual test browser on 9333 with two agents, mktemp profile), `scripts/mcp-call.mjs <port> <tool> '<json>'`,
 `scripts/launch-shuttle.sh` (interactive run on 9222),
@@ -175,4 +188,5 @@ Helpers: `scripts/test-browser.sh [close]` (manual test browser on 9333 with two
 - Keep branded surfaces consistent with `docs/BRANDING.md`.
 - No secrets in tracked files: API keys go in the environment or `_docs/.env`, signing material stays in the keychain.
 - Before pushing the fork (it is public): secret scan of `tools/shuttle/` and the new commits (gitleaks, low priority:
-  `nice -n 19`, `GOMAXPROCS=2`, scoped to `tools/shuttle/` + `github/main..HEAD`, never the full Chromium history).
+  `nice -n 19`, `GOMAXPROCS=2`, scoped to `tools/shuttle/` + `github/main..HEAD`, never the full Chromium history;
+  on a merge branch add `^chromium` so the upstream snapshot commit is skipped).

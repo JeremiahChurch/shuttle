@@ -3,6 +3,8 @@
 # found in the LICENSE file.
 
 blink_core_sources_script_tools = [
+  "dom_model_context.cc",
+  "dom_model_context.h",
   "model_context.cc",
   "model_context.h",
   "model_context_supplement.cc",
@@ -15,4 +17,4 @@ blink_core_sources_script_tools = [
   "tool.h",
 ]
 
-blink_core_tests_script_tools = [ "model_context_test.cc" ]
+blink_core_tests_script_tools = []

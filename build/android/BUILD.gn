@@ -43,28 +43,6 @@ if (enable_java_templates) {
       ":placeholder_build_config_srcjar",
     ]
     sources = [
-      "java/src/org/chromium/build/NullUtil.java",
-      "java/src/org/chromium/build/annotations/AlwaysInline.java",
-      "java/src/org/chromium/build/annotations/CheckDiscard.java",
-      "java/src/org/chromium/build/annotations/Contract.java",
-      "java/src/org/chromium/build/annotations/DoNotClassMerge.java",
-      "java/src/org/chromium/build/annotations/DoNotInline.java",
-      "java/src/org/chromium/build/annotations/DoNotStripLogs.java",
-      "java/src/org/chromium/build/annotations/EnsuresNonNull.java",
-      "java/src/org/chromium/build/annotations/EnsuresNonNullIf.java",
-      "java/src/org/chromium/build/annotations/IdentifierNameString.java",
-      "java/src/org/chromium/build/annotations/Initializer.java",
-      "java/src/org/chromium/build/annotations/MockedInTests.java",
-      "java/src/org/chromium/build/annotations/MonotonicNonNull.java",
-      "java/src/org/chromium/build/annotations/NonNull.java",
-      "java/src/org/chromium/build/annotations/NullMarked.java",
-      "java/src/org/chromium/build/annotations/NullUnmarked.java",
-      "java/src/org/chromium/build/annotations/Nullable.java",
-      "java/src/org/chromium/build/annotations/OptimizeAsNonNull.java",
-      "java/src/org/chromium/build/annotations/RequiresNonNull.java",
-      "java/src/org/chromium/build/annotations/ServiceImpl.java",
-      "java/src/org/chromium/build/annotations/UsedByReflection.java",
-      "java/src/org/chromium/build/annotations/UsedReflectively.java",
     ]
 
     jar_excluded_patterns = [ "*/build/BuildConfig.class" ]
@@ -76,6 +54,11 @@ if (enable_java_templates) {
     proguard_configs = [ "chromium_annotations.flags" ]
   }
 
+  java_library("stored_zip_writer_java") {
+    jacoco_never_instrument = true
+    sources = [ "java/src/org/chromium/build/StoredZipWriter.java" ]
+  }
+
   # Not all //build embedders pull in junit_binary deps that live in
   # //third_party.
   if (build_with_chromium) {
@@ -83,19 +66,19 @@ if (enable_java_templates) {
       testonly = true
 
       # We just need any file here, so use the test itself.
-      sources = [ "junit/src/org/chromium/build/AndroidAssetsTest.java" ]
+      sources = []
     }
 
     android_resources("junit_test_resources") {
       testonly = true
-      sources = [ "junit/res/values/strings.xml" ]
-      mergeable_android_manifests = [ "junit/AndroidManifest_mergetest.xml" ]
+      sources = []
+      mergeable_android_manifests = []
     }
 
     robolectric_binary("build_junit_tests") {
       # Test has no JNI, so skip JNI Generator step.
       resources_package = "org.chromium.build"
-      sources = [ "junit/src/org/chromium/build/AndroidAssetsTest.java" ]
+      sources = []
       deps = [
         ":junit_test_assets",
         ":junit_test_resources",
@@ -133,8 +116,6 @@ if (enable_wrap_sh) {
 python_library("test_result_presentations_py") {
   pydeps_file = "pylib/results/presentation/test_results_presentation.pydeps"
   data = [
-    "//build/android/pylib/results/presentation/template",
-    "//build/android/pylib/results/presentation/javascript/main_html.js",
     "//third_party/catapult/third_party/gsutil/",
     "//third_party/jinja2/debug.py",
     "//third_party/six",
@@ -184,11 +165,6 @@ python_library("test_runner_core_py") {
   testonly = true
   pydeps_file = "test_runner.pydeps"
   data = [
-    "pylib/gtest/filter/",
-    "pylib/instrumentation/render_test.html.jinja",
-    "pylib/local/emulator/package.xml.template",
-    "pylib/local/machine/local_machine_hostside_tradefed_config.xml",
-    "test_wrapper/logdog_wrapper.py",
     "//third_party/requests/",
   ]
   data_deps = [ ":logdog_wrapper_py" ]
@@ -233,18 +209,211 @@ group("test_runner_device_support") {
       data_deps += [ "//tools/android/mte:mte_device_setup" ]
     }
     if (checkout_fuchsia) {
-      data_deps += [ "//build/fuchsia/starview:run_cuttlefish" ]
     }
   }
 
   # Proguard is needed only when using apks (rather than native executables).
   if (enable_java_templates) {
-    data_deps += [ "//build/android/stacktrace:java_deobfuscate" ]
   }
 }
 
 python_library("logdog_wrapper_py") {
   pydeps_file = "test_wrapper/logdog_wrapper.pydeps"
+}
+
+python_binary("aar") {
+  script = "gyp/aar.py"
+}
+
+python_binary("aidl") {
+  script = "gyp/aidl.py"
+}
+
+python_binary("apkbuilder") {
+  script = "gyp/apkbuilder.py"
+}
+
+python_binary("assert_static_initializers") {
+  script = "gyp/assert_static_initializers.py"
+}
+
+python_binary("bytecode_rewriter") {
+  script = "gyp/bytecode_rewriter.py"
+}
+
+python_binary("check_for_missing_direct_deps") {
+  script = "gyp/check_for_missing_direct_deps.py"
+}
+
+python_binary("compile_java") {
+  script = "gyp/compile_java.py"
+}
+
+python_binary("compile_kt") {
+  script = "gyp/compile_kt.py"
+}
+
+python_binary("compile_resources") {
+  script = "gyp/compile_resources.py"
+}
+
+python_binary("copy_ex") {
+  script = "gyp/copy_ex.py"
+}
+
+python_binary("create_apk_operations_script") {
+  script = "gyp/create_apk_operations_script.py"
+}
+
+python_binary("create_app_bundle") {
+  script = "gyp/create_app_bundle.py"
+}
+
+python_binary("create_app_bundle_apks") {
+  script = "gyp/create_app_bundle_apks.py"
+}
+
+python_binary("create_bundle_wrapper_script") {
+  script = "gyp/create_bundle_wrapper_script.py"
+}
+
+python_binary("create_java_binary_script") {
+  script = "gyp/create_java_binary_script.py"
+}
+
+python_binary("create_r_java") {
+  script = "gyp/create_r_java.py"
+}
+
+python_binary("create_size_info_files") {
+  script = "gyp/create_size_info_files.py"
+}
+
+python_binary("create_stub_manifest") {
+  script = "gyp/create_stub_manifest.py"
+}
+
+python_binary("create_test_apk_wrapper_script") {
+  script = "gyp/create_test_apk_wrapper_script.py"
+}
+
+python_binary("create_ui_locale_resources") {
+  script = "gyp/create_ui_locale_resources.py"
+}
+
+python_binary("dex") {
+  script = "gyp/dex.py"
+}
+
+python_binary("dist_aar") {
+  script = "gyp/dist_aar.py"
+}
+
+python_binary("errorprone") {
+  script = "gyp/errorprone.py"
+}
+
+python_binary("filter_zip") {
+  script = "gyp/filter_zip.py"
+}
+
+python_binary("flatc_java") {
+  script = "gyp/flatc_java.py"
+}
+
+python_binary("gcc_preprocess") {
+  script = "gyp/gcc_preprocess.py"
+}
+
+python_binary("generate_api_database") {
+  script = "gyp/generate_api_database.py"
+}
+
+python_binary("generate_linker_version_script") {
+  script = "gyp/generate_linker_version_script.py"
+}
+
+python_binary("ijar") {
+  script = "gyp/ijar.py"
+}
+
+python_binary("jacoco_instr") {
+  script = "gyp/jacoco_instr.py"
+}
+
+python_binary("java_cpp_enum") {
+  script = "gyp/java_cpp_enum.py"
+}
+
+python_binary("java_cpp_features") {
+  script = "gyp/java_cpp_features.py"
+}
+
+python_binary("java_cpp_strings") {
+  script = "gyp/java_cpp_strings.py"
+}
+
+if (build_with_chromium) {
+  # Requires //google_apis/google_api_keys.py.
+  python_binary("java_google_api_keys") {
+    script = "gyp/java_google_api_keys.py"
+  }
+}
+
+python_binary("jinja_template") {
+  script = "gyp/jinja_template.py"
+}
+
+python_binary("lint") {
+  script = "gyp/lint.py"
+}
+
+python_binary("merge_manifest") {
+  script = "gyp/merge_manifest.py"
+}
+
+python_binary("optimize_resources") {
+  script = "gyp/optimize_resources.py"
+}
+
+python_binary("prepare_resources") {
+  script = "gyp/prepare_resources.py"
+}
+
+python_binary("process_native_prebuilt") {
+  script = "gyp/process_native_prebuilt.py"
+}
+
+python_binary("proguard") {
+  script = "gyp/proguard.py"
+}
+
+python_binary("rename_java_classes") {
+  script = "gyp/rename_java_classes.py"
+}
+
+python_binary("system_image_apks") {
+  script = "gyp/system_image_apks.py"
+}
+
+python_binary("trace_event_bytecode_rewriter") {
+  script = "gyp/trace_event_bytecode_rewriter.py"
+}
+
+python_binary("tracereferences") {
+  script = "gyp/tracereferences.py"
+}
+
+python_binary("turbine") {
+  script = "gyp/turbine.py"
+}
+
+python_binary("write_build_config") {
+  script = "gyp/write_build_config.py"
+}
+
+python_binary("write_native_libraries_java") {
+  script = "gyp/write_native_libraries_java.py"
 }
 
 python_library("resource_sizes_py") {
@@ -270,8 +439,6 @@ group("stack_tools") {
   if (build_with_chromium) {
     data = [
       "tombstones.py",
-      "pylib/symbols/",
-      "stacktrace/",
     ]
 
     data_deps =

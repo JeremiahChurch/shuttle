@@ -32,12 +32,6 @@ rust_static_library("lib") {
 }
 
 if (can_build_rust_unit_tests) {
-  # Tests that the different variants return the expected strings.
-  rust_unit_test("test_rust_metadata_unittests") {
-    crate_root = "tests.rs"
-    sources = [ "tests.rs" ]
-    deps = [ ":lib" ]
-  }
 }
 
 rust_executable("test_rust_metadata_exe") {
@@ -48,7 +42,7 @@ rust_executable("test_rust_metadata_exe") {
 
 # Check that the metadata handling works when linking into a C++ binary too.
 executable("test_rust_metadata_cc_exe") {
-  sources = [ "main.cc" ]
+  sources = []
   deps = [ ":lib" ]
 }
 

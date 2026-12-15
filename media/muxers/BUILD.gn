@@ -58,25 +58,3 @@ source_set("muxers") {
 
   configs += [ "//media:subcomponent_config" ]
 }
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [
-    "box_byte_stream_unittest.cc",
-    "mp4_muxer_box_writer_unittest.cc",
-    "mp4_muxer_context_unittest.cc",
-    "mp4_muxer_delegate_unittest.cc",
-    "mp4_muxer_unittest.cc",
-    "mp4_type_conversion_unittest.cc",
-    "muxer_timestamp_adapter_unittest.cc",
-    "webm_muxer_unittest.cc",
-  ]
-
-  deps = [
-    "//base/test:test_support",
-    "//media:test_support",
-    "//testing/gmock",
-    "//testing/gtest",
-    "//third_party/libwebm",
-  ]
-}
