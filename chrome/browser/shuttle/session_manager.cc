@@ -45,6 +45,7 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "components/crx_file/id_util.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
@@ -1236,6 +1237,7 @@ void SessionManager::AdoptTab(base::WeakPtr<content::WebContents> contents,
   GURL url = contents->GetVisibleURL();
   const bool allowed_extension =
       url.SchemeIs(extensions::kExtensionScheme) &&
+      crx_file::id_util::IdIsValid(url.host()) &&
       !std::ranges::contains(registry_->BlockedExtensions(agent_id), url.host());
   if (!url.SchemeIsHTTPOrHTTPS() && !allowed_extension) {
     url = GURL(url::kAboutBlankURL);

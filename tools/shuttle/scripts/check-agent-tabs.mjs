@@ -131,8 +131,8 @@ try {
     const current=await evaluate(es,`chrome.tabs.query({}).then(ts=>ts.find(t=>t.url===${JSON.stringify(url('/granted'))}))`);
     const injected=await evaluate(es,`chrome.scripting.executeScript({target:{tabId:${current.id},allFrames:true},world:'MAIN',func:()=>{window.syntheticProgrammatic=true;return true}})`);
     check('granted programmatic injection',injected.length===3,injected.length);
-    const adoptExtensionPage = async (name, enabled) => {
-      const destination = `chrome-extension://${ext}/probe.html#${name}`;
+    const adoptExtensionPage = async (name, enabled, host=ext) => {
+      const destination = `chrome-extension://${host}/probe.html#${name}`;
       const before = new Set((await tool('list-sessions')).sessions.find(
           s=>s.sessionId===session.sessionId).tabs.map(t=>t.targetId));
       const page = await evaluate(es, `chrome.tabs.create(${JSON.stringify({
@@ -177,6 +177,7 @@ try {
     await adoptExtensionPage('enabled',true);
     await tool('update-agent',{id:'probe-agent',extensions:{[ext]:false}});
     await adoptExtensionPage('disabled',false);
+    await adoptExtensionPage('noncanonical',false,'invalid-host');
     check('existing wrapper remains until fresh navigation',await evaluate(s1,'!!syntheticMain',lane));
     const denied=await evaluate(es,`chrome.scripting.executeScript({target:{tabId:${current.id},allFrames:true},world:'MAIN',func:()=>{window.deniedProgrammatic=true;return true}}).then(r=>({r}),e=>({error:e.message}))`);
     check('revoked programmatic injection blocked',!await evaluate(s1,'!!window.deniedProgrammatic',lane),denied);

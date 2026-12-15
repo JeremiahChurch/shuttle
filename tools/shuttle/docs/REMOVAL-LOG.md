@@ -1789,4 +1789,5 @@ Moving an enabled extension page into an agent group retains its URL, including
 the fragment, instead of replacing it with `about:blank`. This preserves
 1Password's setup and unlock destinations. Disabled extensions and browser WebUI
 pages still become blank on transfer. The agent-tabs probe checks the enabled
-and disabled cases, page startup, session membership and the agent's cookies.
+and disabled cases, noncanonical hosts, page startup, session membership and the
+agent's cookies. Preserved extension destinations require a stable extension ID.
