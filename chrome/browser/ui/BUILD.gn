@@ -584,9 +584,7 @@ if (!is_android) {
       "//ui/events",
     ]
     if (is_chromeos) {
-      deps += [
-        "//components/session_manager/core",
-      ]
+      deps += [ "//components/session_manager/core" ]
     }
     if (use_ozone) {
       deps += [ "//ui/ozone" ]
