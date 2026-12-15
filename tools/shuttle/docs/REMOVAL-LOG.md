@@ -1778,3 +1778,15 @@ synthetic extension; supply SHUTTLE_UA_KEEPER for first-request identity checks.
 Tab restore remains designed only in AGENT-TAB-RESTORE.md. Persisted identities
 and cookies do not preserve session leases, and ordinary Chromium restore does
 not recreate agent storage ownership.
+
+## Agent address dialog and extension pages
+
+The address dialog reserves its suggestion and error areas, including when they
+are empty. Suggestions scroll inside the reserved space. The agents-page smoke
+probe checks that empty, short and overflowing lists keep the same dialog bounds.
+
+Moving an enabled extension page into an agent group retains its URL, including
+the fragment, instead of replacing it with `about:blank`. This preserves
+1Password's setup and unlock destinations. Disabled extensions and browser WebUI
+pages still become blank on transfer. The agent-tabs probe checks the enabled
+and disabled cases, page startup, session membership and the agent's cookies.

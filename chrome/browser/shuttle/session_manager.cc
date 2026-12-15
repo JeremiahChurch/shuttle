@@ -62,6 +62,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "extensions/common/constants.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "ui/base/base_window.h"
 #include "ui/base/page_transition_types.h"
@@ -1228,12 +1229,15 @@ void SessionManager::AdoptTab(base::WeakPtr<content::WebContents> contents,
     return;
   }
 
-  // Reopen the page in the agent's storage. Browser pages (the New Tab page
-  // and other WebUI) don't belong in agent storage: they become about:blank.
+  // Reopen the page in the agent's storage. Keep enabled extension pages,
+  // including 1Password's setup and unlock UI. WebUI stays outside agent storage.
   // A new extension tab can join a group before its first request commits.
   // Preserve the pending destination instead of reopening its empty document.
   GURL url = contents->GetVisibleURL();
-  if (!url.SchemeIsHTTPOrHTTPS()) {
+  const bool allowed_extension =
+      url.SchemeIs(extensions::kExtensionScheme) &&
+      !std::ranges::contains(registry_->BlockedExtensions(agent_id), url.host());
+  if (!url.SchemeIsHTTPOrHTTPS() && !allowed_extension) {
     url = GURL(url::kAboutBlankURL);
   }
   bool active = tab_strip->active_index() == location.index;

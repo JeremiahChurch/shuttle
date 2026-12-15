@@ -129,6 +129,7 @@ source_set("impl") {
     "//components/viz/common",
     "//content/public/browser",
     "//crypto",
+    "//extensions/common:common_constants",
     "//net",
     "//services/data_decoder/public/cpp",
     "//services/network/public/cpp",

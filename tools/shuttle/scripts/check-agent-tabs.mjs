@@ -131,7 +131,52 @@ try {
     const current=await evaluate(es,`chrome.tabs.query({}).then(ts=>ts.find(t=>t.url===${JSON.stringify(url('/granted'))}))`);
     const injected=await evaluate(es,`chrome.scripting.executeScript({target:{tabId:${current.id},allFrames:true},world:'MAIN',func:()=>{window.syntheticProgrammatic=true;return true}})`);
     check('granted programmatic injection',injected.length===3,injected.length);
+    const adoptExtensionPage = async (name, enabled) => {
+      const destination = `chrome-extension://${ext}/probe.html#${name}`;
+      const before = new Set((await tool('list-sessions')).sessions.find(
+          s=>s.sessionId===session.sessionId).tabs.map(t=>t.targetId));
+      const page = await evaluate(es, `chrome.tabs.create(${JSON.stringify({
+        url:destination,active:false,index:0,windowId:first.windowId})})`);
+      await sleep(500);
+      await evaluate(es, `chrome.tabs.group(${JSON.stringify({
+        tabIds:page.id,groupId:first.groupId})})`);
+      const adopted = await until(async () => (await tool('list-sessions')).sessions.find(
+          s=>s.sessionId===session.sessionId).tabs.find(t=>!before.has(t.targetId)),
+          'extension page adoption');
+      const expected = enabled ? destination : 'about:blank';
+      const adoptedTab = async () => (await tool('list-sessions')).sessions.find(
+          s=>s.sessionId===session.sessionId).tabs.find(t=>t.targetId===adopted.targetId);
+      const label = name+' extension destination';
+      let latest;
+      try {
+        latest = await until(async () => {
+          const tab = await adoptedTab();
+          return tab?.url===expected && tab;
+        },label);
+      } catch (error) {
+        if (error.message!==`timeout: ${label}`) throw error;
+        latest = await adoptedTab();
+      }
+      check(name+' extension page destination',latest?.url===expected,latest?.url);
+      if (enabled && latest?.url===destination) {
+        const sid = await attach(adopted.targetId,lane);
+        await until(()=>evaluate(sid,
+            `location.href===${JSON.stringify(destination)} && document.readyState==='complete' && chrome.runtime?.id==='${ext}'`,lane),
+            'adopted extension document');
+        check('adopted extension page starts',await evaluate(sid,
+            `document.title==='Synthetic extension probe' && chrome.runtime.id==='${ext}'`,lane));
+        await lane.send('Page.navigate',{url:url('/adopted-extension')},sid);
+        await until(()=>evaluate(sid,'location.pathname==="/adopted-extension"',lane),'adopted navigation');
+        check('adopted extension page keeps agent cookies',await evaluate(sid,
+            'document.cookie==="lane=agent"',lane));
+        const hits = requests.filter(r=>r.url==='/adopted-extension');
+        check('adopted extension first request keeps agent cookies',
+            hits.length===1 && hits[0].cookie==='lane=agent',hits);
+      }
+    };
+    await adoptExtensionPage('enabled',true);
     await tool('update-agent',{id:'probe-agent',extensions:{[ext]:false}});
+    await adoptExtensionPage('disabled',false);
     check('existing wrapper remains until fresh navigation',await evaluate(s1,'!!syntheticMain',lane));
     const denied=await evaluate(es,`chrome.scripting.executeScript({target:{tabId:${current.id},allFrames:true},world:'MAIN',func:()=>{window.deniedProgrammatic=true;return true}}).then(r=>({r}),e=>({error:e.message}))`);
     check('revoked programmatic injection blocked',!await evaluate(s1,'!!window.deniedProgrammatic',lane),denied);
