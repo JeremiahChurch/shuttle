@@ -596,8 +596,10 @@ cr-dialog [slot=body] {
 #agent-suggestions {
   border: 1px solid var(--cr-separator-color);
   border-radius: 4px;
-  max-height: 260px;
+  flex-shrink: 0;
+  height: clamp(80px, calc(100dvh - 320px), 260px);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .address-suggestion {

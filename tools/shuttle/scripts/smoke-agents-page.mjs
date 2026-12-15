@@ -41,7 +41,8 @@ cleanup(() => send('Target.closeTarget', {targetId: pageId}));
 const {result: {sessionId: s}} = await send('Target.attachToTarget', {targetId: pageId, flatten: true});
 await send('Runtime.enable', {}, s);
 await send('Emulation.setDeviceMetricsOverride', {width: 1100, height: 760, deviceScaleFactor: 1, mobile: false}, s);
-const PRELUDE = `const R = document.querySelector('agents-app').shadowRoot;
+const PRELUDE = `const app = document.querySelector('agents-app');
+  const R = app.shadowRoot;
   const q = x => R.querySelector(x); const qa = x => [...R.querySelectorAll(x)];
   const type = (crInput, v) => { const i = crInput.inputElement || crInput; i.value = v;
     i.dispatchEvent(new Event('input', {bubbles: true, composed: true})); };
@@ -115,6 +116,27 @@ const imgOk = await ev(`await wait(300); const img = q('.agent[data-agent=${P}st
 check('avatar image renders (CSP)', imgOk === true, String(imgOk));
 
 // Suggestions and keyboard selection open a tab in Steve's storage.
+// Exercise the real dialog at each list length, including overflow and empty.
+const geometry = await ev(`
+  q('.agent[data-agent=${P}steve] .open-tab').click(); await wait(300);
+  const sizes = [];
+  for (const count of [0, 1, 5, 30, 0]) {
+    app.suggestions_ = Array.from({length: count}, (_, i) => ({
+      contents: 'Suggestion ' + i, description: 'Local fixture',
+      url: 'https://example.test/' + i,
+    }));
+    await app.updateComplete; await wait(50);
+    const dialog = q('#openDialog').getNative();
+    const list = q('#agent-suggestions');
+    const rect = dialog.getBoundingClientRect();
+    sizes.push({x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+      listHeight: list.clientHeight, overflow: list.scrollHeight > list.clientHeight});
+  }
+  q('#openDialog').cancel(); return sizes;`);
+check('dialog size and position stay fixed across suggestion counts',
+    geometry.every(r => ['x', 'y', 'width', 'height', 'listHeight'].every(
+        key => r[key] === geometry[0][key])), JSON.stringify(geometry));
+check('suggestions scroll inside their reserved area', geometry[3].overflow);
 await ev(`q('.agent[data-agent=${P}steve] .open-tab').click(); await wait(300);
   type(q('#urlInput'), '${local('/steve')}');`);
 await sleep(1000);

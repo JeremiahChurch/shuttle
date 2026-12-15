@@ -351,8 +351,7 @@ ${this.loaded_ && this.agents_.length ? html`
           ?disabled="${this.opening_}"
           @input="${this.onUrlInput_}"
           @keydown="${this.onOpenKeydown_}">
-      <div id="agent-suggestions" role="listbox" aria-label="Suggestions"
-          ?hidden="${!this.suggestions_.length}">
+      <div id="agent-suggestions" role="listbox" aria-label="Suggestions">
         ${this.suggestions_.map((match, index) => html`
           <button class="address-suggestion" role="option" tabindex="-1"
               id="agent-suggestion-${index}" data-index="${index}"
