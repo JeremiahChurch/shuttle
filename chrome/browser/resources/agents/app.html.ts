@@ -352,14 +352,14 @@ ${this.loaded_ && this.agents_.length ? html`
           @input="${this.onUrlInput_}"
           @keydown="${this.onOpenKeydown_}">
       <div id="agent-suggestions" role="listbox" aria-label="Suggestions">
-        ${this.suggestions_.map((match, index) => html`
+        ${this.suggestions_.map((item, index) => html`
           <button class="address-suggestion" role="option" tabindex="-1"
               id="agent-suggestion-${index}" data-index="${index}"
               aria-selected="${index === this.suggestionIndex_}"
               @mousedown="${this.onSuggestionMousedown_}"
               @click="${this.onSuggestionClick_}">
-            <span>${match.contents || match.url}</span>
-            <span class="secondary">${match.description || match.url}</span>
+            <span>${item.contents || item.url}</span>
+            <span class="secondary">${item.description || item.url}</span>
           </button>`)}
       </div>
       <div id="openError" class="error" role="alert">${this.openError_}</div>
