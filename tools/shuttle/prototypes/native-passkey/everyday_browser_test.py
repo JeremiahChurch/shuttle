@@ -155,6 +155,14 @@ class Run:
     def gate_off(self):
         return wait(lambda: not self.status().get('gate_busy') and self.status().get('ceremony') is None, 20)
 
+    def click_in_extension_frame(self, path_part):
+        """Trusted click inside a fixture prompt frame, as a lane or JC might after the ceremony."""
+        targets = self.cdp.call('Target.getTargets')['result']['targetInfos']
+        frames = [t for t in targets if t['type'] == 'iframe' and path_part in t['url']]
+        assert frames, f'no frame {path_part}'
+        frame = self.cdp.call('Target.attachToTarget', {'targetId': frames[-1]['targetId'], 'flatten': True})['result']['sessionId']
+        self.cdp.evaluate(frame, 'document.querySelector("button").click()')
+
     def close(self):
         try:
             self.cdp.close()
@@ -351,6 +359,41 @@ def case_broker_gone(run):
     run.cdp.evaluate(tab['cdp'], '1')  # browser still alive
     assert run.page(tab, 'fixtureSelected') == ''
     assert run.browser.poll() is None
+
+
+def case_login_prompt_after_finish(run):
+    """A sign-in prompt that outlives its ceremony cannot be used."""
+    ready(run)
+    tab = run.open_tab(AGENT)
+    meta = login(run, tab)
+    assert meta['status'] == 'ok', meta
+    finish(run)
+    run.click_in_extension_frame('universal-sign-on')
+    time.sleep(1.5)
+    assert run.page(tab, 'fixtureSelected') == '', 'stale prompt signed after finish'
+
+
+def case_registration_prompt_after_finish(run):
+    """A save prompt that outlives its ceremony cannot save."""
+    ready(run)
+    tab = run.open_tab(AGENT)
+    worker = run.worker()
+    run.cdp.evaluate(worker, "globalThis.registrationSaves=0;"
+        "chrome.runtime.onMessage.addListener((message,sender,reply)=>{if(message.name==='create-credential'){globalThis.registrationReply=reply;return true;}});"
+        "chrome.runtime.onConnect.addListener(port=>{if(!port.name.startsWith('passkey-save-prompt/'))return;"
+        "port.onMessage.addListener(message=>{if(message.type==='new-passkey-save')globalThis.registrationSaves++;});});")
+    arm = run.send({'operation': 'arm', 'kind': 'register', 'origin': ORIGIN, **run.scope(tab),
+                    'account': 'FAKEACCOUNT', 'vault': 'fakevault', 'vault_title': 'Fixture vault'})
+    assert arm['status'] == 'armed', arm
+    run.post(tab, {'fixtureRegistration': True})
+    run.cdp.evaluate(tab['cdp'], "(()=>{const e=document.createElement('iframe');e.src='chrome-extension://" + EXT +
+                     "/inline/notification/notification.html?mode=registration-ok';document.body.appendChild(e)})()")
+    assert wait(lambda: run.status()['ceremony']['registration'] == 'prompt', 10), run.status()
+    time.sleep(1)
+    finish(run)
+    run.click_in_extension_frame('notification')
+    time.sleep(1.5)
+    assert run.cdp.evaluate(worker, 'globalThis.registrationSaves') == 0, 'stale save prompt saved after finish'
 
 
 CASES = {name[5:].replace('_', '-'): fn for name, fn in globals().items() if name.startswith('case_')}

@@ -804,9 +804,14 @@ void NativePasskeyController::Finish() {
   }
   action_client_.reset();
   action_host_ = nullptr;
-  std::erase_if(channels_, [](const auto& entry) {
-    return entry.second.uso || entry.second.notification;
-  });
+  // Keep tracking the prompt's ports until they close: a prompt that outlives
+  // its ceremony stays under the protected-tab refusal in Observe instead of
+  // becoming stock traffic that could still select or save a passkey. Only
+  // forget what they were waiting for in this ceremony.
+  for (auto& [id, channel] : channels_) {
+    channel.pending.clear();
+    channel.generation = 0;
+  }
   ceremony_.reset();
   ReleaseGate();
 }
