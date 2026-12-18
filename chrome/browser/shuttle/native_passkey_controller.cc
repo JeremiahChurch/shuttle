@@ -746,7 +746,25 @@ base::DictValue NativePasskeyController::RegisterSave(
       "[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio]')]"
       ".filter(e=>e.getClientRects().length&&"
       "e.textContent.trim()===t);if(n.length!==1)return "
-      "'vault_option_unavailable';n[0].click();return 'vault_selected';})()");
+      "'vault_option_unavailable';"
+      // 1Password's MenuList entries select on mouseup (extension 8.12.44.33),
+      // not on click.
+      "const o={bubbles:true,cancelable:true,button:0,pointerType:'mouse',"
+      "isPrimary:true};n[0].dispatchEvent(new PointerEvent('pointerdown',o));"
+      "n[0].dispatchEvent(new MouseEvent('mousedown',o));"
+      "n[0].dispatchEvent(new PointerEvent('pointerup',o));"
+      "n[0].dispatchEvent(new MouseEvent('mouseup',o));"
+      "return 'vault_selected';})()");
+  // Save only when the prompt shows the granted vault as selected: the live
+  // run showed a menu entry can ignore a scripted click.
+  const std::u16string confirm = base::UTF8ToUTF16(
+      "(()=>{const t=" + title +
+      ";const b=document.querySelector('[data-testid=save-passkey]')"
+      "?.querySelector('button[aria-haspopup]');if(!b)return "
+      "'vault_not_selected';const l=[...b.querySelectorAll('*')].filter(e=>"
+      "!e.children.length&&e.textContent.trim()).map(e=>e.textContent.trim());"
+      "return l.length&&l[l.length-1]===t?'vault_confirmed':"
+      "'vault_not_selected';})()");
   const std::u16string save =
       u"(()=>{const b=document.querySelector("
       u"'[data-testid=save-new-vault-item]');"
@@ -754,7 +772,7 @@ base::DictValue NativePasskeyController::RegisterSave(
       u"return 'save_clicked';})()";
   ceremony_->register_steps.clear();
   if (choose) {
-    ceremony_->register_steps = {open_menu, select, save};
+    ceremony_->register_steps = {open_menu, select, confirm, save};
   } else {
     ceremony_->register_steps = {save};
   }
@@ -787,7 +805,7 @@ void NativePasskeyController::RegisterStepDone(size_t index,
   const auto* text = value.GetIfString();
   const std::string state = text ? *text : "ui_failed";
   if (state != "vault_menu_opened" && state != "vault_selected" &&
-      state != "save_clicked") {
+      state != "vault_confirmed" && state != "save_clicked") {
     ceremony_->registration = "failed:" + state;
     return;
   }

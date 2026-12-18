@@ -322,7 +322,7 @@ def case_registration(run, mode='registration-ok'):
         "chrome.runtime.onMessage.addListener((message,sender,reply)=>{if(message.name==='create-credential'){globalThis.registrationSeen=true;globalThis.registrationReply=reply;return true;}});"
         "chrome.runtime.onConnect.addListener(port=>{if(!port.name.startsWith('passkey-save-prompt/'))return;"
         "port.postMessage({type:'new-passkey-data',data:{defaultSuggestedVaultId:{accountUuid:'FAKEACCOUNT',vaultUuid:'" +
-        ('defaultvault' if mode == 'registration-choose' else 'fakevault') + "'}}});"
+        ('defaultvault' if mode in ('registration-choose', 'registration-stuck') else 'fakevault') + "'}}});"
         "port.onMessage.addListener(message=>{if(message.type==='new-passkey-save'||message.type==='update-passkey-save'){globalThis.registrationSaves++;"
         "globalThis.registrationReply({type:'Success',data:{type:'create-credential-success'}});port.postMessage({type:'passkey-register-success',data:{}});}});});")
     arm = run.send({'operation': 'arm', 'kind': 'register', 'origin': ORIGIN, **run.scope(tab),
@@ -342,12 +342,20 @@ def case_registration(run, mode='registration-ok'):
         time.sleep(2)
         assert run.cdp.evaluate(worker, 'globalThis.registrationSaves') == 0, 'save to another vault passed'
         assert run.status()['ceremony']['registration'] != 'completed'
+        if mode == 'registration-stuck':
+            assert run.status()['ceremony']['registration'] == 'failed:vault_not_selected', run.status()
     finish(run)
 
 
 def case_registration_choose_vault(run):
     """The granted vault is not 1Password's default: Shuttle picks it in the menu."""
     case_registration(run, 'registration-choose')
+
+
+def case_registration_vault_not_selected(run):
+    """When the vault menu ignores the choice, Shuttle does not press Save."""
+    case_registration(run, 'registration-stuck')
+    # case_registration's else branch: no save reached the worker.
 
 
 def case_registration_wrong_vault(run):

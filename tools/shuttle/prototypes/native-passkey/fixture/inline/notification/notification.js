@@ -1,21 +1,38 @@
 const registrationMode = new URLSearchParams(location.search).get('mode') || '';
 if (registrationMode.startsWith('registration-')) {
-  // Like the real prompt: the vault menu opens on a pointer press only and
-  // lists vaults as menuitemcheckbox entries.
-  document.body.innerHTML = '<div data-testid="save-passkey"><button aria-haspopup="menu" aria-expanded="false">Default vault</button>' +
+  // Modeled on 1Password 8.12.44.33: the vault button opens its menu on a
+  // pointer press (seen live) and shows "<account> <vault>"; the menu is a
+  // MenuList (ul[role=menu]) with an account group label and one
+  // li[role=menuitemcheckbox] per vault that selects on mouseup only (its
+  // React onMouseUp), not on click or pointerup. In registration-stuck the
+  // entries ignore everything, so Shuttle must not press Save.
+  document.body.innerHTML = '<div data-testid="save-passkey"><button aria-haspopup="menu" aria-expanded="false">' +
+    '<span>Fixture account</span><span id="vault-name">Default vault</span></button>' +
     '<button data-testid="save-new-vault-item">Save</button></div>';
-  let chosenVault = registrationMode === 'registration-choose' ? 'defaultvault' : 'fakevault';
+  const startsElsewhere = registrationMode === 'registration-choose' || registrationMode === 'registration-stuck';
+  let chosenVault = startsElsewhere ? 'defaultvault' : 'fakevault';
+  if (!startsElsewhere) document.getElementById('vault-name').textContent = 'Fixture vault';
   const trigger = document.querySelector('[aria-haspopup]');
   trigger.addEventListener('pointerdown', () => {
     if (document.querySelector('[role=menu]')) return;
     trigger.setAttribute('aria-expanded', 'true');
-    const menu = document.createElement('div');
+    const menu = document.createElement('ul');
     menu.setAttribute('role', 'menu');
-    for (const [title, id] of [['Default vault', 'defaultvault'], ['Fixture vault', 'fakevault']]) {
-      const entry = document.createElement('div');
+    const label = document.createElement('li');
+    label.textContent = 'FIXTURE ACCOUNT';
+    menu.appendChild(label);
+    for (const [title, id] of [['Default vault', 'defaultvault'], ['Other vault', 'othervault'], ['Fixture vault', 'fakevault']]) {
+      const entry = document.createElement('li');
       entry.setAttribute('role', 'menuitemcheckbox');
-      entry.textContent = title;
-      entry.onclick = () => {chosenVault = id; menu.remove(); trigger.setAttribute('aria-expanded', 'false');};
+      entry.dataset.testId = 'popup-header-new-item-category';
+      entry.setAttribute('aria-checked', String(id === chosenVault));
+      entry.innerHTML = '<div class="icon"></div><span></span>';
+      entry.querySelector('span').textContent = title;
+      entry.addEventListener('mouseup', () => {
+        if (registrationMode === 'registration-stuck') return;
+        chosenVault = id; document.getElementById('vault-name').textContent = title;
+        menu.remove(); trigger.setAttribute('aria-expanded', 'false');
+      });
       menu.appendChild(entry);
     }
     document.body.appendChild(menu);
