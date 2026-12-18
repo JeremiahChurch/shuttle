@@ -61,7 +61,7 @@ bool ChromeMessagingDelegate::AllowObservedMessage(
   auto* controller =
       shuttle::NativePasskeyController::ForContext(source.browser_context());
   return controller ? controller->Observe(source, port_id, message)
-                    : !shuttle::NativePasskeyController::Protected();
+                    : true;
 }
 
 ChromeMessagingDelegate::ChromeMessagingDelegate() = default;

@@ -75,9 +75,12 @@ source_set("native_passkey") {
   ]
   deps = [
     ":shuttle",
+    "//chrome/common:constants",
+    "//content/public/browser",
     "//crypto",
     "//extensions/browser",
     "//extensions/common",
+    "//third_party/blink/public/common",
     "//url",
   ]
 }

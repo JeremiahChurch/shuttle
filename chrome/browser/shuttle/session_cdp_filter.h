@@ -42,9 +42,9 @@ class SessionCdpFilter
  private:
   // Whether `target_id` is (or belongs to) a tab leased to the session, or
   // was opened by one (`opener_id`; popups are leased right after creation).
-  bool BlockedRoot() const;
-  bool BlockedChild(const std::string* session) const;
   bool Owns(const std::string& target_id, const std::string& opener_id);
+  // Native passkey broker mode: extension targets and the tab being approved.
+  static bool Withheld(const std::string& target_id);
   // The error for a Target.sendMessageToTarget whose wrapped command the
   // filter wouldn't let through directly, or "" if it may pass.
   std::string WrappedCommandError(const base::DictValue* params,
@@ -95,6 +95,8 @@ class SessionCdpFilter
   std::set<std::string> visible_;
   // Child sessions attached to own top-level targets: session -> target id.
   std::map<std::string, std::string> session_targets_;
+  // Every own child session (any depth): session -> target id.
+  std::map<std::string, std::string> child_targets_;
   // Child sessions auto-attached to foreign targets, being detached.
   std::set<std::string> foreign_sessions_;
   // Client command ids whose responses list targets (Target.getTargets).
