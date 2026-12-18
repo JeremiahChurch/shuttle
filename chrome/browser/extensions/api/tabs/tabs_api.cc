@@ -30,6 +30,8 @@
 #include "chrome/browser/extensions/window_controller.h"
 #include "chrome/browser/extensions/window_controller_list.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/shuttle/native_passkey_controller.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom-forward.h"
 #include "chrome/browser/resource_coordinator/utils.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -1112,6 +1114,9 @@ void TabsCreateFunction::OnBrowserWindowCreated(
 void TabsCreateFunction::OpenTabInBrowser(BrowserWindowInterface& browser,
                                           content::WebContents* opener_tab) {
   OpenTabHelper::Params options;
+  auto* strip = browser.GetTabStripModel();
+  auto* active = strip ? strip->GetActiveWebContents() : nullptr;
+  auto setup_source = active ? active->GetWeakPtr() : base::WeakPtr<content::WebContents>();
 
   options.active = active_;
   options.pinned = pinned_;
@@ -1126,7 +1131,9 @@ void TabsCreateFunction::OpenTabInBrowser(BrowserWindowInterface& browser,
   }
 
   content::WebContents* new_contents = result.value();
-
+  if (auto* controller = shuttle::NativePasskeyController::ForContext(browser_context())) {
+    controller->ExtensionTabCreated(extension_id(), setup_source.get(), new_contents);
+  }
 
   if (opener_tab) {
     std::string error;
