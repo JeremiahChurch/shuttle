@@ -154,6 +154,14 @@ void ExtensionPopup::OnWidgetTreeActivated(views::Widget* root_widget,
   // TODO(crbug.com/326681253): don't show the popup if it might cover
   // security-sensitive UIs.
   if (active_widget != GetWidget()) {
+    // Shuttle: a click on the toolbar of an inactive window (WSLg on Windows)
+    // activates that browser window late, after the popup it opened is shown,
+    // which closed the popup at once. Ignore the anchor window's own
+    // activation for a moment after showing; later clicks still close it.
+    if (active_widget == root_widget &&
+        base::TimeTicks::Now() - shown_at_ < base::Milliseconds(1500)) {
+      return;
+    }
     // Ignore activation of child/descendant widgets belonging to this popup.
     if (extensions::SecurityDialogTracker::IsWidgetOrDescendantOf(
             active_widget, GetWidget())) {
@@ -336,6 +344,7 @@ void ExtensionPopup::ShowBubble() {
   }
 
   GetWidget()->Show();
+  shown_at_ = base::TimeTicks::Now();
   withheld_from_view_.reset();
 
   // Focus on the host contents when the bubble is first shown.
