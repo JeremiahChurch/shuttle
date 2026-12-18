@@ -1177,6 +1177,11 @@ bool NativePasskeyController::ObserveCeremony(
       return true;
     }
     if (c.kind == "register" && channel.notification && type == "new-passkey-data") {
+      // 1Password hands the save prompt its data: this is the prompt to drive.
+      auto* prompt = channel.document.AsRenderFrameHostIfValid();
+      if (c.registration_started && RegistrationScope(prompt)) {
+        c.save_prompt = channel.document;
+      }
       const auto* data = envelope.FindDict("data");
       const auto* selected =
           data ? data->FindDict("defaultSuggestedVaultId") : nullptr;
