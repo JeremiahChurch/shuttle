@@ -636,10 +636,23 @@ base::DictValue NativePasskeyController::Approve(
   if (request.delivery_pending || request.permit ||
       Text(arguments, "request_handle").empty() ||
       Text(arguments, "request_handle") != request.handle ||
-      request.candidates.size() != 1 || !identity ||
-      *identity != request.candidates.front().GetDict()) {
+      !identity) {
     return MakeStatus("refused");
   }
+  // The broker names the granted entry; it must be listed exactly once.
+  std::optional<size_t> chosen;
+  for (size_t i = 0; i < request.candidates.size(); ++i) {
+    if (request.candidates[i].GetDict() == *identity) {
+      if (chosen) {
+        return MakeStatus("refused");
+      }
+      chosen = i;
+    }
+  }
+  if (!chosen || request.actions.size() != request.candidates.size()) {
+    return MakeStatus("refused");
+  }
+  request.action = request.actions[*chosen].Clone();
   auto* frame = request.notification.AsRenderFrameHostIfValid();
   content::DevToolsAgentHost::GetOrCreateAll();
   auto host = content::DevToolsAgentHost::GetForId(
@@ -1045,6 +1058,7 @@ bool NativePasskeyController::ObserveLoginReply(
   }
   const auto type = Text(envelope, "type");
   request.candidates.clear();
+  request.actions.clear();
   request.action.clear();
   request.permit = false;
   request.notification = frame->GetWeakDocumentPtr();
@@ -1111,7 +1125,7 @@ bool NativePasskeyController::ObserveLoginReply(
     }
     request.candidates.Append(std::move(candidate));
     // Reuse the entire authenticated entry as the stock action payload.
-    request.action = e->Clone();
+    request.actions.push_back(e->Clone());
   }
   if (request.supported) {
     request.prompt_state =
@@ -1249,6 +1263,7 @@ bool NativePasskeyController::ObserveCeremony(
       channel.generation = ++c.candidate_generation;
       c.handle = base::UnguessableToken::Create().ToString();
       c.action.clear();
+      c.actions.clear();
       c.candidates.clear();
       c.permit = false;
       c.prompt_state = "configuration_pending";
@@ -1529,7 +1544,7 @@ bool NativePasskeyController::SigningAuthorized() {
   auto* document = c.armed_document.AsRenderFrameHostIfValid();
   auto* prompt = c.notification.AsRenderFrameHostIfValid();
   if (c.kind == "login" && c.signing_pending && c.consumed && !c.cancelled &&
-      !c.signed_once && c.supported && c.candidates.size() == 1 && document &&
+      !c.signed_once && c.supported && !c.action.empty() && document &&
       prompt && tab && !tab->IsLoading() &&
       document == tab->GetPrimaryMainFrame() &&
       content::WebContents::FromRenderFrameHost(prompt) == tab &&

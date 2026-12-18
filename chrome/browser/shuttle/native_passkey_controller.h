@@ -110,6 +110,8 @@ class NativePasskeyController {
     extensions::PortId request_port;
     std::string rp_id, handle;
     base::ListValue candidates;
+    // Stock click payload per candidate; `action` is the approved one.
+    std::vector<base::DictValue> actions;
     base::DictValue action;
     uint64_t candidate_generation = 0;
     std::string prompt_state = "waiting_for_request";
