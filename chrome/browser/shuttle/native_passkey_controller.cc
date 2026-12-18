@@ -734,12 +734,17 @@ base::DictValue NativePasskeyController::RegisterSave(
   const std::u16string open_menu =
       u"(()=>{const r=document.querySelector('[data-testid=save-passkey]');"
       u"const b=r?.querySelector('button[aria-haspopup]');"
-      u"if(!b)return 'vault_menu_unavailable';b.click();"
+      u"if(!b)return 'vault_menu_unavailable';"
+      // The real vault menu opens on a pointer press and ignores click().
+      u"const o={bubbles:true,cancelable:true,button:0,pointerType:'mouse',"
+      u"isPrimary:true};b.dispatchEvent(new PointerEvent('pointerdown',o));"
+      u"b.dispatchEvent(new PointerEvent('pointerup',o));"
       u"return 'vault_menu_opened';})()";
   const std::u16string select = base::UTF8ToUTF16(
       "(()=>{const t=" + title +
       ";const n=[...document.querySelectorAll('button,[role=option],"
-      "[role=menuitem]')].filter(e=>e.getClientRects().length&&"
+      "[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio]')]"
+      ".filter(e=>e.getClientRects().length&&"
       "e.textContent.trim()===t);if(n.length!==1)return "
       "'vault_option_unavailable';n[0].click();return 'vault_selected';})()");
   const std::u16string save =

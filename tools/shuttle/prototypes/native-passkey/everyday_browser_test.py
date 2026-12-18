@@ -321,7 +321,8 @@ def case_registration(run, mode='registration-ok'):
     run.cdp.evaluate(worker, "globalThis.registrationSaves=0;globalThis.registrationSeen=false;"
         "chrome.runtime.onMessage.addListener((message,sender,reply)=>{if(message.name==='create-credential'){globalThis.registrationSeen=true;globalThis.registrationReply=reply;return true;}});"
         "chrome.runtime.onConnect.addListener(port=>{if(!port.name.startsWith('passkey-save-prompt/'))return;"
-        "port.postMessage({type:'new-passkey-data',data:{defaultSuggestedVaultId:{accountUuid:'FAKEACCOUNT',vaultUuid:'fakevault'}}});"
+        "port.postMessage({type:'new-passkey-data',data:{defaultSuggestedVaultId:{accountUuid:'FAKEACCOUNT',vaultUuid:'" +
+        ('defaultvault' if mode == 'registration-choose' else 'fakevault') + "'}}});"
         "port.onMessage.addListener(message=>{if(message.type==='new-passkey-save'||message.type==='update-passkey-save'){globalThis.registrationSaves++;"
         "globalThis.registrationReply({type:'Success',data:{type:'create-credential-success'}});port.postMessage({type:'passkey-register-success',data:{}});}});});")
     arm = run.send({'operation': 'arm', 'kind': 'register', 'origin': ORIGIN, **run.scope(tab),
@@ -334,7 +335,7 @@ def case_registration(run, mode='registration-ok'):
     saved = wait(lambda: (lambda r: r if r['status'] == 'registration_ui_pending' else None)(
         run.send({'operation': 'register-save', **run.scope(tab)})), 10)
     assert saved, run.status()
-    if mode == 'registration-ok':
+    if mode in ('registration-ok', 'registration-choose'):
         assert wait(lambda: run.status()['ceremony']['registration'] == 'completed', 10), run.status()
         assert run.cdp.evaluate(worker, 'globalThis.registrationSaves') == 1
     else:
@@ -342,6 +343,11 @@ def case_registration(run, mode='registration-ok'):
         assert run.cdp.evaluate(worker, 'globalThis.registrationSaves') == 0, 'save to another vault passed'
         assert run.status()['ceremony']['registration'] != 'completed'
     finish(run)
+
+
+def case_registration_choose_vault(run):
+    """The granted vault is not 1Password's default: Shuttle picks it in the menu."""
+    case_registration(run, 'registration-choose')
 
 
 def case_registration_wrong_vault(run):
