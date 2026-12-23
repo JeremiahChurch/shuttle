@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/browser_tabrestore.h"
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <utility>
@@ -29,6 +30,7 @@
 #include "chrome/common/buildflags.h"
 #include "components/sessions/content/content_serialized_navigation_builder.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
@@ -53,16 +55,20 @@ namespace chrome {
 
 bool CanRestoreTab(Profile* profile,
                    const std::map<std::string, std::string>& extra_data,
-                   bool was_grouped) {
+                   bool needs_owner) {
   const auto saved = extra_data.find(shuttle::kRestoreAgent);
   if (saved == extra_data.end()) {
-    return !was_grouped;
+    const auto ordinary = extra_data.find(shuttle::kRestoreOrdinary);
+    return ordinary != extra_data.end() ? ordinary->second == "true"
+                                        : !needs_owner;
   }
   auto* service = shuttle::ShuttleService::Get(profile);
   const auto agent =
       service ? service->profiles().Get(saved->second) : std::nullopt;
   const auto created = extra_data.find(shuttle::kRestoreAgentCreated);
-  return agent && created != extra_data.end() &&
+  return service && service->profiles().StartupCleanupDone() && agent &&
+         !agent->throwaway && !agent->created.is_null() &&
+         created != extra_data.end() &&
          created->second ==
              base::NumberToString(
                  agent->created.ToDeltaSinceWindowsEpoch().InMicroseconds());
@@ -111,15 +117,8 @@ std::unique_ptr<WebContents> CreateRestoredTab(
             browser->GetProfile(), session_storage_namespace);
   }
   create_params.initially_hidden = initially_hidden;
-  // Agent emulation is applied by RestoreTabLease before loading the saved
-  // navigation. Its renderer widget must exist then: applying metrics to a
-  // renderer-less WebContents preserves only the size, not DPR/mobile policy.
-  // CreateWithSessionStorage installs the agent namespace before initializing
-  // the renderer, so the initial document also uses the isolated storage.
   create_params.desired_renderer_state =
-      agent_partition
-          ? WebContents::CreateParams::kInitializeAndWarmupRendererProcess
-          : WebContents::CreateParams::kNoRendererProcess;
+      WebContents::CreateParams::kNoRendererProcess;
   create_params.last_active_time_ticks = last_active_time_ticks;
   create_params.last_active_time = last_active_time;
   std::unique_ptr<WebContents> web_contents =
@@ -332,6 +331,8 @@ WebContents* AddRestoredTab(
   if (!CanRestoreTab(browser->GetProfile(), extra_data, group.has_value())) {
     return nullptr;
   }
+  // Chromium also saves pinned tabs as plain URLs, without their owner.
+  pin = pin && !extra_data.contains(shuttle::kRestoreAgent);
   const bool initially_hidden = !select || browser->GetWindow()->IsMinimized();
   std::unique_ptr<WebContents> web_contents = CreateRestoredTab(
       browser, navigations, selected_navigation, extension_app_id,
@@ -354,7 +355,9 @@ WebContents* ReplaceRestoredTab(
     content::SessionStorageNamespaceHandle* session_storage_namespace,
     const sessions::SerializedUserAgentOverride& user_agent_override,
     const std::map<std::string, std::string>& extra_data,
-    bool from_session_restore) {
+    bool from_session_restore,
+    bool pin) {
+  pin = pin && !extra_data.contains(shuttle::kRestoreAgent);
   std::unique_ptr<WebContents> web_contents = CreateRestoredTab(
       browser, navigations, selected_navigation, extension_app_id,
       base::TimeTicks(), base::Time(), session_storage_namespace,
@@ -367,10 +370,27 @@ WebContents* ReplaceRestoredTab(
   // ReplaceWebContentsAt won't animate in the restoration, so manually do the
   // equivalent of ReplaceWebContentsAt.
   TabStripModel* tab_strip = browser->tab_strip_model();
-  int insertion_index = tab_strip->active_index();
-  tab_strip->InsertWebContentsAt(
-      insertion_index + 1, std::move(web_contents),
-      AddTabTypes::ADD_ACTIVE | AddTabTypes::ADD_INHERIT_OPENER, std::nullopt);
+  if (!tab_strip->GetActiveWebContents()) {
+    return AddRestoredTabImpl(std::move(web_contents), browser, 0, std::nullopt,
+                              true, pin, from_session_restore, std::nullopt);
+  }
+  const auto original = tab_strip->GetActiveWebContents()->GetWeakPtr();
+  int insertion_index = tab_strip->active_index() + 1;
+  if (const auto group = tab_strip->GetSurroundingTabGroup(insertion_index)) {
+    insertion_index =
+        tab_strip->group_model()->GetTabGroup(*group)->ListTabs().end();
+  }
+  if (const auto split = tab_strip->GetSplitForTab(tab_strip->active_index())) {
+    for (auto* member : tab_strip->GetSplitData(*split)->ListTabs()) {
+      insertion_index =
+          std::max(insertion_index, tab_strip->GetIndexOfTab(member) + 1);
+    }
+  }
+  tab_strip->InsertWebContentsAt(insertion_index, std::move(web_contents),
+                                 AddTabTypes::ADD_ACTIVE |
+                                     AddTabTypes::ADD_INHERIT_OPENER |
+                                     (pin ? AddTabTypes::ADD_PINNED : 0),
+                                 std::nullopt);
 
   if (from_session_restore) {
     // Indicate that the tab is created by session restore. This is used to hide
@@ -380,7 +400,12 @@ WebContents* ReplaceRestoredTab(
     TabUIHelper::From(tab_interface)->SetCreatedBySessionRestore(true);
   }
 
-  tab_strip->CloseWebContentsAt(insertion_index, TabCloseTypes::CLOSE_NONE);
+  if (original) {
+    const int original_index = tab_strip->GetIndexOfWebContents(original.get());
+    if (original_index != TabStripModel::kNoTab) {
+      tab_strip->CloseWebContentsAt(original_index, TabCloseTypes::CLOSE_NONE);
+    }
+  }
   if (auto* service = shuttle::ShuttleService::Get(browser->GetProfile())) {
     service->sessions().FinishRestoredTab(raw_web_contents);
   }

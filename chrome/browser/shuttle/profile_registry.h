@@ -75,8 +75,6 @@ class ProfileRegistry {
     // Persistent agents: never removed by delete-idle-agents or the bulk
     // cleanup on chrome://agents (for agents that hold a real login).
     bool keep = false;
-    // "default", "muted", or "unmuted". Throwaway overrides stay in memory.
-    std::string audio = "default";
     // Explicit per-extension overrides. 1Password is off unless granted;
     // other extensions retain their profile-wide behavior unless overridden.
     std::map<std::string, bool> extensions;
@@ -97,7 +95,6 @@ class ProfileRegistry {
     std::optional<base::TimeDelta> idle_timeout;
     // Persistent agents only.
     std::optional<bool> keep;
-    std::optional<std::string> audio;
     // Merge these overrides into the existing settings.
     std::optional<std::map<std::string, bool>> extensions;
   };
@@ -133,12 +130,6 @@ class ProfileRegistry {
   static std::optional<tab_groups::TabGroupColorId> ColorFromName(
       std::string_view name);
 
-  bool DefaultAudioMuted() const;
-  bool MuteAllAgents() const;
-  void SetAudioSettings(std::optional<bool> default_muted,
-                        std::optional<bool> mute_all_agents);
-  bool AudioMuted(const std::string& id) const;
-
   bool Exists(const std::string& id) const;
   std::optional<Entry> Get(const std::string& id) const;
   std::vector<Entry> List() const;
@@ -161,6 +152,7 @@ class ProfileRegistry {
   // agents' cache directories moved to the trash) has finished. It must not see a new agent's
   // files, so no agent is created before.
   bool StartupCleanupDone() const { return startup_cleanup_done_; }
+  void WhenStartupCleanupDone(base::OnceClosure done);
   // A live throwaway agent (registry entry), whatever its id looks like.
   bool IsThrowaway(const std::string& id) const;
   std::vector<std::string> ThrowawayIds() const;
@@ -224,6 +216,7 @@ class ProfileRegistry {
   // (the next start finishes it).
   scoped_refptr<base::SequencedTaskRunner> cache_trash_runner_;
   bool startup_cleanup_done_ = false;
+  std::vector<base::OnceClosure> startup_callbacks_;
   // Ids whose partition was loaded at deletion; their directories go at the
   // next launch.
   std::set<std::string> gc_required_;

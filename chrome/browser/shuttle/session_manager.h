@@ -67,6 +67,12 @@ struct Session {
   base::TimeDelta idle_timeout;
   // MCP tool calls in flight (BeginWork/EndWork).
   int pending_calls = 0;
+  // Session-local sound choice. New sessions start quiet; popups inherit it.
+  bool muted = true;
+  // Tabs leased to it, including popups not yet in a tab strip.
+  int leased_tabs = 0;
+  // Opened by a tab restore, so no client closes it: ends with its last tab.
+  bool close_with_last_tab = false;
 };
 
 // Browser-wide default idle timeout of MCP sessions:
@@ -103,6 +109,9 @@ class SessionManager : public TabStripModelObserver {
   void EndWork(const std::string& session_id);
   // Returns false if unknown.
   bool SetIdleTimeout(const std::string& session_id, base::TimeDelta timeout);
+  // Applies to current tabs, including popups, and future leases.
+  // Returns false for an unknown session. Native tab mute remains available.
+  bool SetMuted(const std::string& session_id, bool muted);
   // Latest activity of any of the agent's sessions; null if it has none.
   base::TimeTicks LastActivityOf(const std::string& agent_id) const;
   // One of the agent's sessions runs a tool call, or a person looks at one of
@@ -130,9 +139,6 @@ class SessionManager : public TabStripModelObserver {
   // Re-applies the agent's name and color to its tab group (and repaints it,
   // for the avatar).
   void RefreshGroups(const std::string& agent_id);
-  // Current and newly opened tabs, including popups not inserted into a strip.
-  void ApplyAudio(content::WebContents* contents);
-  void RefreshAudio();
 
   // Opens a background tab in the session's profile partition, leased to
   // the session, and starts loading `url` (about:blank if empty).
@@ -146,9 +152,11 @@ class SessionManager : public TabStripModelObserver {
   void ReleaseTab(content::WebContents* contents);
   // Browser-created tabs: lease in the right partition before navigation.
   std::unique_ptr<content::WebContents> CreateTabForNavigation(
-      const std::string& agent_id, const GURL& url, bool hidden);
+      const std::string& agent_id,
+      const GURL& url,
+      bool hidden);
   // Session restore must retain identity before creating/loading a page. The
-  // saved group/session may have disappeared, but an identity must still exist.
+  // The identity must still exist even when its original group is gone.
   std::map<std::string, std::string> CaptureRestoreData(
       content::WebContents* contents) const;
   bool RestoreTabLease(content::WebContents* contents,
@@ -222,6 +230,9 @@ class SessionManager : public TabStripModelObserver {
   void OnTabOpened(const std::string& session_id,
                    content::WebContents* new_contents);
 
+  // Called by a lease when it starts (1) and ends (-1).
+  void CountLease(const std::string& session_id, int change);
+
   // TabStripModelObserver:
   void OnTabGroupChanged(const TabGroupChange& change) override;
   void TabGroupedStateChanged(TabStripModel* tab_strip,
@@ -237,6 +248,7 @@ class SessionManager : public TabStripModelObserver {
 
  private:
   void Lease(content::WebContents* contents, const std::string& session_id);
+  void CloseIfEmpty(const std::string& session_id);
   void AddToSessionGroup(base::WeakPtr<content::WebContents> contents,
                          const std::string& session_id);
 
@@ -266,6 +278,7 @@ class SessionManager : public TabStripModelObserver {
   // Home tabs of the profile's windows; knows which windows agents opened.
   std::unique_ptr<HomeTabManager> home_tabs_;
   std::map<std::string, Session> sessions_;
+  // Includes leased popups before they enter a tab strip.
   std::vector<base::WeakPtr<content::WebContents>> leased_tabs_;
 
   // Closes sessions idle past their timeout; runs while a session has one.

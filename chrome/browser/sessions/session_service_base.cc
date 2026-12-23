@@ -313,6 +313,14 @@ void SessionServiceBase::TabInserted(WebContents* contents) {
   }
   SetTabWindow(session_tab_helper->window_id(),
                session_tab_helper->session_id());
+  if (auto* service = shuttle::ShuttleService::Get(profile())) {
+    for (const auto& [key, value] :
+         service->sessions().CaptureRestoreData(contents)) {
+      ScheduleCommand(sessions::CreateAddTabExtraDataCommand(
+          session_tab_helper->session_id(), key, value));
+    }
+  }
+
   // Record the association between the SessionStorageNamespaceHandle and the
   // tab.
   //

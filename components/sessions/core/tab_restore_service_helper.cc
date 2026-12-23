@@ -1021,6 +1021,9 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
     LiveTabContext* context,
     SessionID id,
     ui::mojom::WindowOpenDisposition disposition) {
+  if (!client_->IsReadyToRestore()) {
+    return std::nullopt;
+  }
   auto entry_iterator = GetEntryIteratorById(id);
   if (entry_iterator == entries_.end()) {
     return std::nullopt;
@@ -1032,8 +1035,12 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
   // Drop rejected isolated tabs before creating any window or choosing its
   // selected tab. A deleted identity must not leave a blank restored window.
   bool rejected_requested_tab = false;
-  auto reject = [this, id, &rejected_requested_tab](const auto& tab) {
-    if (client_->ShouldRestoreTab(*tab)) {
+  const bool in_popup =
+      (*entry_iterator)->type == tab_restore::Type::WINDOW &&
+      static_cast<const Window&>(**entry_iterator).window_type ==
+          SessionWindow::TYPE_POPUP;
+  auto reject = [this, id, in_popup, &rejected_requested_tab](const auto& tab) {
+    if (client_->ShouldRestoreTab(*tab, in_popup)) {
       return false;
     }
     rejected_requested_tab |= tab->id == id || tab->original_id == id;
@@ -1045,8 +1052,8 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
       (*entry_iterator)->id == id || (*entry_iterator)->original_id == id;
   switch ((*entry_iterator)->type) {
     case tab_restore::Type::TAB:
-      empty =
-          !client_->ShouldRestoreTab(static_cast<const Tab&>(**entry_iterator));
+      empty = !client_->ShouldRestoreTab(
+          static_cast<const Tab&>(**entry_iterator), in_popup);
       break;
     case tab_restore::Type::WINDOW: {
       auto& window = static_cast<Window&>(**entry_iterator);
@@ -1090,7 +1097,7 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
       empty = split.tabs.empty();
       if (split.tabs.size() == 1) {
         auto survivor = std::move(split.tabs.front());
-        survivor->split_id.reset();
+        MakeRestoredTabStandalone(*survivor);
         if (restore_whole_entry) {
           survivor->original_id = id;
         }
@@ -1177,6 +1184,7 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
       // single tab within it. If the entry's ID matches the one to restore, or
       // the entry corresponds to an application, then the entire window will be
       // restored.
+      std::optional<tab_groups::TabGroupId> focused_group_to_restore;
       if (entry_id_matches_restore_id || !window.app_name.empty()) {
         context = client_->CreateLiveTabContext(
             context, window.window_type, window.app_name, window.bounds,
@@ -1228,6 +1236,17 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
         if (auto browser_id = window.tabs[0]->browser_id) {
           UpdateTabBrowserIDs(browser_id, context->GetSessionID());
         }
+
+        if (std::optional<tab_groups::TabGroupId> focused_group =
+                context->GetInitialFocusedTabGroup()) {
+          auto it = window.tab_groups.find(*focused_group);
+          if (it != window.tab_groups.end() &&
+              it->second->saved_group_id.has_value()) {
+            focused_group =
+                context->GetGroupIdForSavedGroup(*it->second->saved_group_id);
+          }
+          focused_group_to_restore = focused_group;
+        }
       } else {
         // Restore a single entry from the window. It could be a single tab, or
         // an entire group.
@@ -1251,17 +1270,8 @@ std::optional<std::vector<LiveTab*>> TabRestoreServiceHelper::RestoreEntryById(
         }
       }
 
-      if (std::optional<tab_groups::TabGroupId> focused_group =
-              context->GetInitialFocusedTabGroup()) {
-        auto it = window.tab_groups.find(*focused_group);
-        if (it != window.tab_groups.end() &&
-            it->second->saved_group_id.has_value()) {
-          focused_group =
-              context->GetGroupIdForSavedGroup(*it->second->saved_group_id);
-        }
-        if (focused_group.has_value()) {
-          context->SetFocusedTabGroup(*focused_group);
-        }
+      if (focused_group_to_restore.has_value()) {
+        context->SetFocusedTabGroup(*focused_group_to_restore);
       }
 
       context->ShowBrowserWindow();

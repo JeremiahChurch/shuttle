@@ -21,7 +21,7 @@ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
-import type {Agent, AgentIdentity, AudioMode, AudioSettings, AutocompleteSuggestion, BrowserProxy, IdleAgent, Session, UpdateStatus, UsageSnapshot} from './browser_proxy.js';
+import type {Agent, AgentIdentity, AutocompleteSuggestion, BrowserProxy, IdleAgent, Session, UpdateStatus, UsageSnapshot} from './browser_proxy.js';
 import {AGENT_COLORS, BrowserProxyImpl} from './browser_proxy.js';
 
 // Avatar images from files: edge length in px, and the browser's size limit.
@@ -52,7 +52,6 @@ export interface EditState {
   color: string;
   avatar: string;
   persistSessionCookies: boolean;
-  audio: AudioMode;
   onePassword: boolean;
   // Throwaway agents have no avatar and keep nothing on disk.
   throwaway: boolean;
@@ -88,7 +87,6 @@ export class AgentsAppElement extends CrLitElement {
   static override get properties() {
     return {
       agents_: {type: Array},
-      audio_: {type: Object},
       sessions_: {type: Array},
       loaded_: {type: Boolean},
       error_: {type: String},
@@ -118,11 +116,6 @@ export class AgentsAppElement extends CrLitElement {
   }
 
   protected accessor agents_: Agent[] = [];
-  protected accessor audio_: AudioSettings = {
-    defaultMuted: true,
-    muteAllAgents: false,
-    overrides: [],
-  };
   private accessor sessions_: Session[] = [];
   protected accessor loaded_: boolean = false;
   protected accessor error_: string = '';
@@ -217,13 +210,11 @@ export class AgentsAppElement extends CrLitElement {
   private async refresh_() {
     this.stop_();
     try {
-      const [agents, sessions, audio] = await Promise.all([
+      const [agents, sessions] = await Promise.all([
         this.browserProxy_.listAgents(),
         this.browserProxy_.listSessions(),
-        this.browserProxy_.getAudioSettings(),
       ]);
       this.agents_ = agents.agents;
-      this.audio_ = audio;
       this.sessions_ = sessions.sessions;
       this.error_ = '';
     } catch (e) {
@@ -537,7 +528,6 @@ export class AgentsAppElement extends CrLitElement {
       color,
       avatar: '',
       persistSessionCookies: true,
-      audio: 'default',
       // A person creating an agent can use saved passkeys immediately.
       // MCP creation keeps its restricted default.
       onePassword: true,
@@ -562,7 +552,6 @@ export class AgentsAppElement extends CrLitElement {
         color: agent.color,
         avatar: agent.avatar || '',
         persistSessionCookies: agent.persistSessionCookies !== false,
-        audio: agent.audio,
         onePassword:
             agent.extensions?.['aeblfdkhhhdcdjpifhhbdiojplfjncoa'] === true,
         throwaway: !!agent.throwaway,
@@ -686,23 +675,6 @@ export class AgentsAppElement extends CrLitElement {
     }
   }
 
-  protected onAudioChange_(e: Event) {
-    if (this.edit_) {
-      this.edit_ = {
-        ...this.edit_,
-        audio: (e.target as HTMLSelectElement).value as AudioMode,
-      };
-    }
-  }
-
-  protected onDefaultMutedChange_(e: CustomEvent<boolean>) {
-    this.act_(this.browserProxy_.setAudioSettings({defaultMuted: e.detail}));
-  }
-
-  protected onMuteAllAgentsChange_(e: CustomEvent<boolean>) {
-    this.act_(this.browserProxy_.setAudioSettings({muteAllAgents: e.detail}));
-  }
-
   protected onKeepChange_(e: CustomEvent<boolean>) {
     if (this.edit_) {
       this.edit_ = {...this.edit_, keep: e.detail};
@@ -739,7 +711,6 @@ export class AgentsAppElement extends CrLitElement {
       color: edit.color,
       avatar: edit.avatar.trim(),
       persistSessionCookies: edit.persistSessionCookies,
-      audio: edit.audio,
       keep: edit.keep,
       extensions: {'aeblfdkhhhdcdjpifhhbdiojplfjncoa': edit.onePassword},
     };

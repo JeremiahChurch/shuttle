@@ -8,7 +8,12 @@ namespace sessions {
 
 TabRestoreServiceClient::~TabRestoreServiceClient() = default;
 
-bool TabRestoreServiceClient::ShouldRestoreTab(const tab_restore::Tab&) {
+bool TabRestoreServiceClient::IsReadyToRestore() {
+  return true;
+}
+
+bool TabRestoreServiceClient::ShouldRestoreTab(const tab_restore::Tab&,
+                                               bool in_popup) {
   return true;
 }
 

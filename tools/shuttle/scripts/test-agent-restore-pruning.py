@@ -10,7 +10,6 @@ standard libraries.
 import argparse
 from pathlib import Path
 import shlex
-import shutil
 import subprocess
 import tempfile
 
@@ -21,12 +20,12 @@ def main():
     options = parser.parse_args()
     out = options.build_dir.resolve()
     src = Path(__file__).resolve().parents[3]
-    ninja = shutil.which("ninja")
-    if not ninja:
-        parser.error("ninja must be on PATH (add depot_tools)")
+    ninja = out.parents[1] / "third_party/ninja/ninja"
+    if not ninja.is_file():
+        parser.error("build source must contain Chromium's pinned ninja")
     template = "../../chrome/browser/ui/views/frame/contents_web_view.cc"
     result = subprocess.run(
-        [ninja, "-C", str(out), "-t", "commands",
+        [str(ninja), "-C", str(out), "-t", "commands",
          "obj/chrome/browser/ui/views/frame/contents_web_view/contents_web_view.o"],
         check=True, capture_output=True, text=True, errors="replace")
     command = next(line for line in reversed(result.stdout.splitlines())
@@ -67,11 +66,15 @@ def main():
             index += 1
         subprocess.run([*args, "-o", str(obj)], cwd=out, check=True)
         sysroot = [flag for flag in flags if flag.startswith("--sysroot=")]
+        if (out / "libc++.so").is_file():
+            libraries = [str(out / "libc++.so"), "-Wl,-rpath," + str(out)]
+        else:
+            libraries = ["obj/buildtools/third_party/libc++/libc++.a",
+                         "obj/buildtools/third_party/libc++abi/libc++abi.a"]
         subprocess.run(
             [flags[0], *sysroot, "-fuse-ld=lld", "-nostdlib++",
              "-Wl,--gc-sections", str(obj), *allocation_fallbacks,
-             "obj/buildtools/third_party/libc++/libc++.a",
-             "obj/buildtools/third_party/libc++abi/libc++abi.a",
+             *libraries,
              "-lpthread", "-ldl", "-lm", "-o", str(binary)],
             cwd=out, check=True)
         subprocess.run([str(binary)], check=True)

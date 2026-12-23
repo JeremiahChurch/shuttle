@@ -36,6 +36,12 @@ int main() {
       std::fprintf(stderr, "FAIL: %s\n", name);
     }
   };
+  Tab standalone{42, 7, 8};
+  sessions::MakeRestoredTabStandalone(standalone);
+  expect(!standalone.split_id && !standalone.split_visual_data &&
+             standalone.group == 7,
+         "top-level split survivor loses split metadata but keeps identity "
+         "grouping");
   Tabs tabs;
   tabs.push_back(std::make_unique<Tab>(Tab{1, 7, 8}));
   tabs.push_back(std::make_unique<Tab>(Tab{2, 7, 8}));

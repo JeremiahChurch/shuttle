@@ -18,6 +18,12 @@ struct RestoreSplitPruningResult {
   std::optional<Id> surviving_requested_tab;
 };
 
+template <typename Tab>
+void MakeRestoredTabStandalone(Tab& tab) {
+  tab.split_id.reset();
+  tab.split_visual_data.reset();
+}
+
 // Identity pruning can leave one half of a split. Preserve that page as a
 // standalone tab, redirect an explicit request for the old split to it, and
 // reject an empty requested split before any context is created/shown/closed.
@@ -48,8 +54,7 @@ RestoreSplitPruningResult<Id> NormalizeRestoreSplits(Tabs& tabs,
   }
   for (const auto& tab : tabs) {
     if (tab->split_id && counts[*tab->split_id] != 2) {
-      tab->split_id.reset();
-      tab->split_visual_data.reset();
+      MakeRestoredTabStandalone(*tab);
     }
   }
   std::erase_if(splits, [&counts](const auto& split) {

@@ -8,22 +8,12 @@ export const AGENT_COLORS = [
   'grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange',
 ] as const;
 
-export type AudioMode = 'default'|'muted'|'unmuted';
-
-export interface AudioSettings {
-  defaultMuted: boolean;
-  muteAllAgents: boolean;
-  overrides: Array<{id: string, audio: AudioMode, throwaway: boolean}>;
-}
-
 export interface Agent {
   id: string;
   name: string;
   color: string;
   avatar?: string;
   persistSessionCookies: boolean;
-  audio: AudioMode;
-  audioMuted: boolean;
   extensions: Record<string, boolean>;
   extensionChangesRequireNavigation: boolean;
   createdAt: string;
@@ -87,7 +77,6 @@ export interface AgentIdentity {
   color?: string;
   avatar?: string;
   persistSessionCookies?: boolean;
-  audio?: AudioMode;
   extensions?: Record<string, boolean>;
   keep?: boolean;
 }
@@ -102,10 +91,6 @@ export interface AutocompleteSuggestion {
 export interface BrowserProxy {
   listAgents(): Promise<{agents: Agent[]}>;
   listSessions(): Promise<{sessions: Session[]}>;
-  getAudioSettings(): Promise<AudioSettings>;
-  setAudioSettings(
-      settings: Partial<Pick<AudioSettings, 'defaultMuted'|'muteAllAgents'>>):
-      Promise<AudioSettings>;
   createAgent(id: string, identity: AgentIdentity): Promise<Agent>;
   updateAgent(id: string, identity: AgentIdentity): Promise<Agent>;
   deleteAgent(id: string): Promise<void>;
@@ -139,15 +124,6 @@ export class BrowserProxyImpl implements BrowserProxy {
 
   listAgents() {
     return this.callTool_<{agents: Agent[]}>('list-agents', {avatarData: true});
-  }
-
-  getAudioSettings() {
-    return this.callTool_<AudioSettings>('get-audio-settings');
-  }
-
-  setAudioSettings(
-      settings: Partial<Pick<AudioSettings, 'defaultMuted'|'muteAllAgents'>>) {
-    return this.callTool_<AudioSettings>('set-audio-settings', settings);
   }
 
   listSessions() {

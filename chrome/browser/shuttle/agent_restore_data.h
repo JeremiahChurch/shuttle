@@ -1,4 +1,4 @@
-// Copyright 2026 The Chromium Authors
+// Copyright 2026 Silkweave
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
@@ -7,19 +7,10 @@
 
 namespace shuttle {
 
-// Persisted in the session service's per-tab extra data. Identity is
-// independent of tab group and browser window lifetimes. The creation time
-// distinguishes a deleted identity from a later agent created with the same
-// human-chosen id.
+// A creation time distinguishes a deleted identity from a reused human name.
+inline constexpr char kRestoreOrdinary[] = "shuttle.ordinary";
 inline constexpr char kRestoreAgent[] = "shuttle.agent";
 inline constexpr char kRestoreAgentCreated[] = "shuttle.agent-created";
-inline constexpr char kRestoreSession[] = "shuttle.session";
-inline constexpr char kRestoreViewportWidth[] = "shuttle.viewport-width";
-inline constexpr char kRestoreViewportHeight[] = "shuttle.viewport-height";
-inline constexpr char kRestoreViewportScale[] = "shuttle.viewport-scale";
-inline constexpr char kRestoreViewportDeviceScale[] =
-    "shuttle.viewport-device-scale";
-inline constexpr char kRestoreViewportMobile[] = "shuttle.viewport-mobile";
 
 }  // namespace shuttle
 

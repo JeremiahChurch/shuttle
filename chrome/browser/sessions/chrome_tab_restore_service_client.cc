@@ -8,6 +8,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_common_utils.h"
+#include "chrome/browser/shuttle/shuttle_service.h"
 #include "chrome/common/url_constants.h"
 #include "components/sessions/content/content_live_tab.h"
 #include "components/sessions/core/session_id.h"
@@ -86,9 +87,16 @@ ChromeTabRestoreServiceClient::FindLiveTabContextWithGroup(
 #endif
 }
 
+bool ChromeTabRestoreServiceClient::IsReadyToRestore() {
+  auto* service = shuttle::ShuttleService::Get(profile_);
+  return !service || service->profiles().StartupCleanupDone();
+}
+
 bool ChromeTabRestoreServiceClient::ShouldRestoreTab(
-    const sessions::tab_restore::Tab& tab) {
-  return chrome::CanRestoreTab(profile_, tab.extra_data, tab.group.has_value());
+    const sessions::tab_restore::Tab& tab,
+    bool in_popup) {
+  return chrome::CanRestoreTab(profile_, tab.extra_data,
+                               in_popup || tab.group.has_value());
 }
 
 bool ChromeTabRestoreServiceClient::ShouldTrackURLForRestore(const GURL& url) {

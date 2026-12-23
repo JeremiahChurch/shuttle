@@ -349,13 +349,14 @@ sessions::LiveTab* BrowserLiveTabContext::ReplaceRestoredTab(
                 ->session_storage_namespace()
           : nullptr;
 
-  if (tab.group && !tab.extra_data.contains(shuttle::kRestoreAgent)) {
+  if (!chrome::CanRestoreTab(&profile_.get(), tab.extra_data,
+                             tab.group.has_value())) {
     return nullptr;
   }
   WebContents* web_contents = chrome::ReplaceRestoredTab(
       &*browser_, tab.navigations, tab.normalized_navigation_index(),
       tab.extension_app_id, storage_namespace, tab.user_agent_override,
-      tab.extra_data, false /* from_session_restore */);
+      tab.extra_data, false /* from_session_restore */, tab.pinned);
   return web_contents
              ? sessions::ContentLiveTab::GetOrCreateForWebContents(web_contents)
              : nullptr;
@@ -370,6 +371,14 @@ void BrowserLiveTabContext::ReconstructSplit(
       static_cast<sessions::ContentLiveTab*>(leading_tab);
   auto* trailing_content_tab =
       static_cast<sessions::ContentLiveTab*>(trailing_tab);
+
+  // Tabs of different owners (agents or the user) stay apart.
+  if (auto* service = shuttle::ShuttleService::Get(&profile_.get());
+      service &&
+      service->AgentOfTab(&leading_content_tab->GetWebContents()) !=
+          service->AgentOfTab(&trailing_content_tab->GetWebContents())) {
+    return;
+  }
 
   const int leading_index = tab_strip_model_->GetIndexOfWebContents(
       &leading_content_tab->GetWebContents());

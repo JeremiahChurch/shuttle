@@ -1745,6 +1745,54 @@ ts_library fails gen). The removed checkouts' directories stay on disk until the
   then pass. MacDev (cross-built on MAGWIN) green, smoke-all 23/23; a scripted check of 23 cases on a profile under
   `Application Support` (TOOLING "Agent cache purge check").
 
+## Fork commits 89-90 (2026-12-22, branch `sh/webmcp`): WebMCP on, page tools over MCP
+
+- **89** `runtime_enabled_features.json5`: `WebMCP` `experimental` -> `stable`: pages can register tools through
+  `document.modelContext` without a flag. In 160.0.0 the API is off although the base feature is enabled
+  (`copied_from_base_feature_if: "overridden"`). `DeclarativeWebMCP` stays off. Only `runtime_enabled_features.cc` changes.
+- **90** `webmcp_tools.{h,cc}`: MCP tools `webmcp-tools` and `webmcp-call` over an internal DevTools session (domain
+  `WebMCP`); MCP.md "Page-provided tools". Probe `smoke-webmcp.mjs`, in `smoke-all.sh`.
+- **91** MCP client sessions (`Mcp-Session-Id`, event stream, DELETE) in `devtools_http_handler` and the new
+  `mcp_clients.{h,cc}`; `webmcp-enable` / `webmcp-disable` replace `webmcp-tools`; page tools as native MCP tools per
+  client and tab (`WebMcpWatcher` in `webmcp_tools`, `webmcp_schema.{h,cc}`). Also the SH-Review fixes for 90: capped URL,
+  no parsing of oversized messages, bounded early results, "cancellation was requested".
+- **91 fix 1** (SH-Review): page tool names belong to one document (no timed refusal), replies of `webmcp-enable` bound to
+  that enable, stream sockets reserved on the server thread, streams closed on handler teardown, digests instead of
+  definitions as history, stricter schemas, size limit on the serialized JSON. **Fix 2**: names count up over all clients from
+  a random start, held replies wait for the current read, bounded enum work, no repeated work per registration.
+- **91 fix 4**: `webmcp-enable` before the tab committed its first page is an error (it used to succeed with no tools and
+  lapse).
+- **State:** Mac (cross-built on MAGWIN) and Linux dev builds of 37dc708c12 green, incremental (at most 185 steps, about
+  3 min). smoke-all with network: Mac 22/22; Linux 23/23 headless and 21/21 x11 before fix 4, `smoke-webmcp` 117/117 with
+  it. Claude Code 2.1.354 calls page tools by their native names, with and without tool search. Design: `plans/WEBMCP-TOOLS.md`.
+
+## Fork commit 92 (2026-12-22, branch `sh/launch-window`): window at launch on macOS
+
+- Toby: Shuttle should open a window with `chrome://agents` when it is launched. Linux already did (38-39); macOS stayed
+  windowless until a second Dock click. `ChromeBrowserMainParts::PreEarlyInitialization` now adds `--shuttle-open-agents`
+  on macOS for a terminal on stdin or an app launch: parent is launchd **and** `XPC_SERVICE_NAME` starts with
+  `application.<our bundle id>.`. Probed: `open`, `open -g` match; a spawned binary, an orphan, a child of an app and a launchd job don't.
+- Unchanged: `--headless`, `--remote-debugging-pipe`, `--no-startup-window`, `--restore-last-session`, hidden login items.
+- **Restart** (settings page, `--restart`): 160.0.0 came back without a window and the open tabs were gone, with or without
+  agents, because the new process counted as a start by a program. A restart now restores the session, without the agents
+  page taking the focus. `--restart` (added by the browser itself) turns off the automatic windowless start, so with
+  `--headless` or a pipe too; a background restart stays silent through its explicit `--no-startup-window`. Nothing to
+  restore = a New Tab window.
+- Side effect: with "Continue where you left off" an app launch now restores the session. With an agent tab in it 160.0.0
+  crashes there; PR #71 and #72 fix that and landed first.
+- **State:** macOS dev build (cross-built on MAGWIN) of 92 + fix 1 merged with PR #71 and #72: `test-launch-window.mjs` 9/9, restore
+  with an agent tab without a crash on every start route, smoke-all 20/20 headless. Same merge on Linux: smoke-all headless and
+  X11 pass; it showed the bug of fix 2. SH-Review: `REVIEW-92-launch-window`, no open P1 / P2 (without fix 2).
+- **Fix 2, Linux: Exit and Restart after a windowless start.** Started by a program, `ChromeDevToolsManagerDelegate` keeps the
+  process alive for DevTools clients, and only `Browser.close` released that: Exit and Restart closed the windows, the
+  process stayed and nothing came back (also in 0.1.3). The delegate now releases it on the app-terminating notification,
+  sent when the last window is gone, so a cancelled exit keeps it. The menu's Exit (`AttemptUserExit`) never set
+  `IsTryingToQuit()`, so neither this nor 42's `QuitWatcher` ran for it; on Linux it does now. `test-launch-window.mjs`
+  runs on Linux too (chrome://quit and Restart; the menu's Exit needs input). Dev builds merged with #70-#72:
+  Mac `test-launch-window.mjs` 9/9, smoke-all 20/20; Linux 10/10, smoke-all headless and X11 pass, the menu's Exit ends the
+  process (desktop start, start by a program, open agent session). Open: a windowless start with an agent session but no window survives
+  `Browser.close` (42's session keep-alive).
+
 ## Hidden-tab WebAuthn with DevTools virtual authenticators
 
 Nothing removed. `content/browser/webauth/authenticator_common_impl.cc` keeps the
@@ -1774,10 +1822,6 @@ partition before navigation. Fallback adoption retains the pending URL. After a
 DevTools auto-attach pause, the first request recomputes browser identity hints
 before network dispatch. Verify with scripts/check-agent-tabs.mjs and its
 synthetic extension; supply SHUTTLE_UA_KEEPER for first-request identity checks.
-
-Tab restore remains designed only in AGENT-TAB-RESTORE.md. Persisted identities
-and cookies do not preserve session leases, and ordinary Chromium restore does
-not recreate agent storage ownership.
 
 ## Agent address dialog and extension pages
 

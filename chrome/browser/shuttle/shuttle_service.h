@@ -37,18 +37,21 @@ namespace shuttle {
 
 class AgentUsageService;
 class AvatarCache;
+class McpClients;
 class PageToolManager;
 class ProfileRegistry;
 class SessionManager;
 class UpdateChecker;
 
 // The in-browser MCP server: agent profiles, sessions and tabs. Reached
-// through POST /mcp on the remote debugging port (see
+// through /mcp on the remote debugging port (see
 // ChromeDevToolsManagerDelegate::HandleMcpRequest).
 class ShuttleService : public KeyedService {
  public:
-  using HttpResponseCallback = base::OnceCallback<
-      void(int status, std::string content_type, std::string body)>;
+  using McpRequest = content::DevToolsManagerDelegate::McpRequest;
+  using McpResponse = content::DevToolsManagerDelegate::McpResponse;
+  using McpResponseCallback =
+      content::DevToolsManagerDelegate::McpResponseCallback;
 
   explicit ShuttleService(Profile* profile);
   ShuttleService(const ShuttleService&) = delete;
@@ -58,10 +61,9 @@ class ShuttleService : public KeyedService {
   // Returns the service of `profile`, or nullptr for profiles without one.
   static ShuttleService* Get(Profile* profile);
 
-  // Handles one JSON-RPC message POSTed to /mcp.
-  void HandleMcpRequest(const std::string& host,
-                        const std::string& body,
-                        HttpResponseCallback callback);
+  // Handles a request to /mcp: a JSON-RPC message (POST), or a client's event
+  // stream (GET) or end (DELETE).
+  void HandleMcpRequest(McpRequest request, McpResponseCallback callback);
 
   // A filter scoping a CDP connection to an agent session, or nullptr:
   // /devtools/session/<session_id> (nullptr if unknown), or a page connection
@@ -105,7 +107,9 @@ class ShuttleService : public KeyedService {
   // Takes an agent's tab back: it reopens as an ordinary tab.
   void TakeBackTab(content::WebContents* contents);
   std::unique_ptr<content::WebContents> CreateTabForNavigation(
-      const std::string& agent_id, const GURL& url, bool hidden);
+      const std::string& agent_id,
+      const GURL& url,
+      bool hidden);
 
   // Creates a throwaway agent (see ProfileRegistry). Returns its id, or an
   // error (the cap of live throwaway agents is reached).
@@ -120,6 +124,7 @@ class ShuttleService : public KeyedService {
 
   ProfileRegistry& profiles() { return *profiles_; }
   SessionManager& sessions() { return *sessions_; }
+  McpClients& mcp_clients() { return *mcp_clients_; }
   // Per-agent memory, CPU and network (Task Manager, chrome://agents, MCP).
   AgentUsageService& usage() { return *usage_; }
   // New-release check (chrome://agents banner, About page).
@@ -132,6 +137,8 @@ class ShuttleService : public KeyedService {
   void Shutdown() override;
 
  private:
+  void HandleMcpPost(McpRequest request, McpResponseCallback callback);
+  void OnSessionClosed(const std::string& session_id);
   // Tool arguments naming a session (`sessionId`) or one of its tabs
   // (`targetId`) count as the session's activity. Returns the session the
   // call works for (the `sessionId` one first), empty if none.
@@ -147,6 +154,7 @@ class ShuttleService : public KeyedService {
   std::unique_ptr<AvatarCache> avatars_;
   // After sessions_: sidecars die before the sessions they serve.
   std::unique_ptr<PageToolManager> page_tools_;
+  std::unique_ptr<McpClients> mcp_clients_;
   std::unique_ptr<AgentUsageService> usage_;
   std::unique_ptr<UpdateChecker> updates_;
   base::RepeatingTimer throwaway_timer_;
