@@ -446,7 +446,9 @@ std::unique_ptr<content::WebContents> CreateTargetContents(
     }
     if (group) {
       auto* agents = shuttle::ShuttleService::Get(params.browser->GetProfile());
-      const std::string agent = agents->AgentOfGroup(*group);
+      // Guest and incognito profiles have no agents.
+      const std::string agent =
+          agents ? agents->AgentOfGroup(*group) : std::string();
       if (!agent.empty()) {
         return agents->CreateTabForNavigation(
             agent, url,
