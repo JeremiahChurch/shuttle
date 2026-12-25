@@ -26,9 +26,11 @@
 #include "chrome/browser/shuttle/avatar_cache.h"
 #include "chrome/browser/shuttle/mcp_clients.h"
 #include "chrome/browser/shuttle/mcp_tools.h"
+#include "chrome/browser/shuttle/native_passkey_controller.h"
 #include "chrome/browser/shuttle/page_tools.h"
 #include "chrome/browser/shuttle/profile_registry.h"
 #include "chrome/browser/shuttle/session_cdp_filter.h"
+#include "content/public/browser/devtools_agent_host.h"
 #include "chrome/browser/shuttle/session_manager.h"
 #include "chrome/browser/shuttle/shuttle_service_factory.h"
 #include "chrome/browser/shuttle/switches.h"
@@ -201,6 +203,7 @@ ShuttleService::ShuttleService(Profile* profile)
       mcp_clients_(std::make_unique<McpClients>(sessions_.get())),
       usage_(std::make_unique<AgentUsageService>(profile)),
       updates_(std::make_unique<UpdateChecker>(profile)) {
+  native_passkeys_ = std::make_unique<NativePasskeyController>(profile, this);
   sessions_->SetSessionClosedCallback(base::BindRepeating(
       &ShuttleService::OnSessionClosed, weak_factory_.GetWeakPtr()));
 }
@@ -326,6 +329,17 @@ void ShuttleService::HandleMcpPost(McpRequest request,
   const std::string* name = params ? params->FindString("name") : nullptr;
   const base::DictValue* arguments =
       params ? params->FindDict("arguments") : nullptr;
+  if (const std::string* target_id =
+          arguments ? arguments->FindString("targetId") : nullptr;
+      target_id && !target_id->empty() &&
+      *target_id == NativePasskeyController::CeremonyTarget()) {
+    std::move(callback).Run(McpResponse(
+        kHttpOk, kJson,
+        ErrorMessage(*id, kInvalidParams,
+                     "Shuttle: this tab is in a passkey approval; try again "
+                     "when the vaultwire passkey command has finished")));
+    return;
+  }
   auto [on_result, on_unknown] = base::SplitOnceCallback(std::move(callback));
   ToolCallback done = base::BindOnce(
       [](base::Value id, McpResponseCallback callback, ToolResult result) {
@@ -560,6 +574,7 @@ std::unique_ptr<content::WebContents> ShuttleService::CreateTabForNavigation(
 }
 
 void ShuttleService::Shutdown() {
+  native_passkeys_.reset();
   // Cookies set shortly before exit are otherwise lost (seen in the
   // partition spike with Browser.close).
   throwaway_timer_.Stop();
@@ -583,6 +598,16 @@ ShuttleService::CreateConnectionFilter(const std::string& session_id,
   content::WebContents* contents = SessionManager::FindTab(target_id);
   std::string owner = contents ? SessionManager::SessionOf(contents) : "";
   if (owner.empty()) {
+    if (NativePasskeyController::Enabled()) {
+      // nullptr is an unfiltered connection. In native passkey broker mode an
+      // extension target gets a filter that refuses every command instead.
+      auto host = content::DevToolsAgentHost::GetForId(target_id);
+      if (host && host->GetURL().SchemeIs("chrome-extension")) {
+        return std::make_unique<SessionCdpFilter>(
+            sessions_->GetWeakPtr(), std::string(),
+            /*page_connection=*/true, target_id);
+      }
+    }
     return nullptr;
   }
   return std::make_unique<SessionCdpFilter>(sessions_->GetWeakPtr(), owner,

@@ -35,6 +35,7 @@ class TabGroupId;
 
 namespace shuttle {
 
+class NativePasskeyController;
 class AgentUsageService;
 class AvatarCache;
 class McpClients;
@@ -157,6 +158,7 @@ class ShuttleService : public KeyedService {
   std::unique_ptr<McpClients> mcp_clients_;
   std::unique_ptr<AgentUsageService> usage_;
   std::unique_ptr<UpdateChecker> updates_;
+  std::unique_ptr<NativePasskeyController> native_passkeys_;
   base::RepeatingTimer throwaway_timer_;
   base::WeakPtrFactory<ShuttleService> weak_factory_{this};
 };

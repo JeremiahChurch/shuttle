@@ -7,6 +7,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/time/time.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/extensions/extension_popup_types.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -164,6 +165,9 @@ class ExtensionPopup : public views::BubbleDialogDelegateView,
 
   base::ScopedObservation<views::Widget, views::WidgetObserver>
       anchor_widget_observation_{this};
+
+  // Shuttle: when the popup was shown (see OnWidgetTreeActivated).
+  base::TimeTicks shown_at_;
 
   base::WeakPtrFactory<ExtensionPopup> deferred_close_weak_ptr_factory_;
 };

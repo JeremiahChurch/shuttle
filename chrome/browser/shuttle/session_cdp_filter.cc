@@ -18,6 +18,7 @@
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "chrome/browser/shuttle/native_passkey_controller.h"
 #include "chrome/browser/shuttle/session_manager.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/web_contents.h"
@@ -46,6 +47,10 @@ bool IsWindowRecording(std::string_view method,
 
 constexpr char kWindowRecordingError[] =
     "Shuttle: agent sessions can only record their own tab";
+
+constexpr char kWithheldError[] =
+    "Shuttle: extension pages and a tab in a passkey approval are not "
+    "available to agent sessions";
 
 // Target commands whose targetId must be one of the session's tabs.
 bool IsTargetIdCommand(std::string_view name) {
@@ -271,8 +276,26 @@ std::string SessionCdpFilter::WrappedCommandError(
   return std::string();
 }
 
+// Native passkey broker mode: lanes never reach extension contexts (frames,
+// pages, workers), and lose the one tab whose passkey request is being
+// approved until the ceremony ends. Everything else is unchanged.
+bool SessionCdpFilter::Withheld(const std::string& target_id) {
+  if (target_id.empty() || !NativePasskeyController::Enabled()) {
+    return false;
+  }
+  auto host = content::DevToolsAgentHost::GetForId(target_id);
+  if (!host) {
+    return false;
+  }
+  return host->GetURL().SchemeIs("chrome-extension") ||
+         NativePasskeyController::CeremonyTab(host->GetWebContents());
+}
+
 bool SessionCdpFilter::Owns(const std::string& target_id,
                             const std::string& opener_id) {
+  if (Withheld(target_id)) {
+    return false;
+  }
   if (target_id.empty()) {
     return false;
   }
@@ -311,6 +334,28 @@ void SessionCdpFilter::OnClientMessage(std::string message) {
   const std::string* session = dict->FindString("sessionId");
   const base::DictValue* params = dict->FindDict("params");
   std::string_view name = *method;
+
+  if (NativePasskeyController::Enabled()) {
+    std::string addressed;
+    if (!session) {
+      addressed = page_connection_ ? page_target_id_ : std::string();
+    } else if (auto it = child_targets_.find(*session);
+               it != child_targets_.end()) {
+      addressed = it->second;
+    }
+    // Non-flat routing names the child session in the params.
+    std::string routed;
+    if (const std::string* child =
+            params ? params->FindString("sessionId") : nullptr) {
+      if (auto it = child_targets_.find(*child); it != child_targets_.end()) {
+        routed = it->second;
+      }
+    }
+    if (Withheld(addressed) || Withheld(routed)) {
+      SendError(*id, session, kWithheldError);
+      return;
+    }
+  }
 
   if (name == "Target.getTargets") {
     if (id->is_int()) {
@@ -498,8 +543,12 @@ void SessionCdpFilter::HandleTargetEvent(const std::string& method,
     std::string child = StringParam(params, "sessionId");
     // Nested attachments (frames, workers) belong to their parent target; on
     // page connections so do the root's (the root is the leased page).
-    bool own = parent || page_connection_ || Owns(target_id, opener_id);
+    bool own = !Withheld(target_id) &&
+               (parent || page_connection_ || Owns(target_id, opener_id));
     if (own) {
+      if (!child.empty()) {
+        child_targets_[child] = target_id;
+      }
       if (!parent && !page_connection_) {
         visible_.insert(target_id);
       }
@@ -527,6 +576,7 @@ void SessionCdpFilter::HandleTargetEvent(const std::string& method,
     std::string child = StringParam(params, "sessionId");
     if (method == "Target.detachedFromTarget") {
       session_targets_.erase(child);
+      child_targets_.erase(child);
     }
     if (foreign_sessions_.contains(child)) {
       if (method == "Target.detachedFromTarget") {

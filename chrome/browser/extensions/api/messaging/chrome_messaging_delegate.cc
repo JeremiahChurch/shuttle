@@ -11,10 +11,12 @@
 #include "build/build_config.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/shuttle/native_passkey_controller.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "extensions/browser/api/messaging/channel_endpoint.h"
 #include "extensions/browser/api/messaging/native_message_host.h"
 #include "extensions/browser/api/messaging/native_message_port.h"
 #include "extensions/browser/pref_names.h"
@@ -32,6 +34,35 @@
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
+
+void ChromeMessagingDelegate::ObserveOpenedChannel(
+    const ChannelEndpoint& source,
+    const PortId& port_id,
+    const MessagingEndpoint& sender,
+    const ExtensionId& target,
+    mojom::ChannelType channel_type,
+    const std::string& name) {
+  if (auto* controller = shuttle::NativePasskeyController::ForContext(
+          source.browser_context())) {
+    controller->Opened(source, port_id, sender, target, channel_type, name);
+  }
+}
+void ChromeMessagingDelegate::ObserveClosedChannel(
+    content::BrowserContext* context,
+    const PortId& port_id) {
+  if (auto* c = shuttle::NativePasskeyController::ForContext(context)) {
+    c->Closed(port_id);
+  }
+}
+bool ChromeMessagingDelegate::AllowObservedMessage(
+    const ChannelEndpoint& source,
+    const PortId& port_id,
+    const Message& message) {
+  auto* controller =
+      shuttle::NativePasskeyController::ForContext(source.browser_context());
+  return controller ? controller->Observe(source, port_id, message)
+                    : true;
+}
 
 ChromeMessagingDelegate::ChromeMessagingDelegate() = default;
 ChromeMessagingDelegate::~ChromeMessagingDelegate() = default;

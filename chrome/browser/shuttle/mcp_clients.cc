@@ -22,6 +22,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
+#include "chrome/browser/shuttle/native_passkey_controller.h"
 #include "chrome/browser/shuttle/session_manager.h"
 #include "chrome/browser/shuttle/webmcp_schema.h"
 #include "chrome/browser/shuttle/webmcp_tools.h"
@@ -722,6 +723,13 @@ bool McpClients::CallPageTool(const std::string& client_id,
     }
     if (arguments && !arguments->is_dict()) {
       std::move(callback).Run(ToolResult::Error("arguments must be an object"));
+      return true;
+    }
+    // The page tool names no target, so HandleMcpPost can't refuse it.
+    if (NativePasskeyController::CeremonyTab(tab->watcher->contents())) {
+      std::move(callback).Run(ToolResult::Error(
+          "Shuttle: this tab is in a passkey approval; try again when the "
+          "vaultwire passkey command has finished"));
       return true;
     }
     // The call keeps the agent session from idling out until it answers.

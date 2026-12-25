@@ -25,6 +25,9 @@ class WebContents;
 
 namespace extensions {
 class Extension;
+class ChannelEndpoint;
+class Message;
+struct MessagingEndpoint;
 struct PortId;
 
 // Helper class for embedder-specific extension messaging API support for tabs
@@ -38,6 +41,17 @@ class MessagingDelegate {
   };
 
   virtual ~MessagingDelegate() = default;
+  virtual void ObserveOpenedChannel(const ChannelEndpoint& source,
+                                    const PortId& port_id,
+                                    const MessagingEndpoint& sender,
+                                    const ExtensionId& target,
+                                    mojom::ChannelType channel_type,
+                                    const std::string& name) {}
+  virtual void ObserveClosedChannel(content::BrowserContext* context,
+                                    const PortId& port_id) {}
+  virtual bool AllowObservedMessage(const ChannelEndpoint& source,
+                                    const PortId& port_id,
+                                    const Message& message);
 
   // Checks whether native messaging is allowed for the given host.
   virtual PolicyPermission IsNativeMessagingHostAllowed(
