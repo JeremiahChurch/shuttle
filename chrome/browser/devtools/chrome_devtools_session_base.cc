@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -18,6 +19,7 @@
 #include "chrome/browser/policy/developer_tools_policy_checker.h"
 #include "chrome/browser/policy/developer_tools_policy_checker_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/shuttle/switches.h"
 #include "chrome/common/pref_names.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/devtools_agent_host.h"
@@ -80,9 +82,23 @@ void ChromeDevToolsSessionBase::HandleCommand(
   CHECK(dispatchable.ok(),
         base::NotFatalUntil::M161);  // Checked by content::DevToolsSession.
 
-  auto command_uma_id = GetCommandUmaId(std::string_view(
+  const std::string_view method(
       reinterpret_cast<const char*>(dispatchable.Method().data()),
-      dispatchable.Method().size()));
+      dispatchable.Method().size());
+  if ((method == "Browser.close" || method == "Browser.crash") &&
+      base::CommandLine::ForCurrentProcess()->HasSwitch(
+          shuttle::kRefuseRemoteQuitSwitch)) {
+    client_channel_->DispatchProtocolMessageToClient(
+        crdtp::CreateErrorResponse(
+            dispatchable.CallId(),
+            crdtp::DispatchResponse::ServerError(
+                "Shuttle: refused, other programs use this browser. Close "
+                "your own session or tabs instead"))
+            ->Serialize());
+    return;
+  }
+
+  auto command_uma_id = GetCommandUmaId(method);
   std::string client_type = client_channel_->GetClient()->GetTypeForMetrics();
   CHECK(client_type == "DevTools" || client_type == "Extension" ||
             client_type == "RemoteDebugger" || client_type == "Other",

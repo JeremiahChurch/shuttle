@@ -137,6 +137,7 @@ static_library("devtools") {
     "//base",
     "//chrome/browser:file_select_helper",
     "//chrome/browser/shuttle",
+    "//chrome/browser/shuttle:switches",
     "//chrome/browser/infobars",
     "//chrome/browser/lifetime",
     "//chrome/browser/lifetime:termination_notification",

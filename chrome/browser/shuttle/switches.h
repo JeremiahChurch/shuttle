@@ -35,6 +35,11 @@ inline constexpr char kDisableUpdateCheckSwitch[] =
 // localhost) instead of the website.
 inline constexpr char kUpdateCheckUrlSwitch[] = "shuttle-update-check-url";
 
+// Remote debugging clients can't end the browser: Browser.close, Browser.crash
+// and chrome://quit / chrome://restart are refused. For a browser that several
+// programs share; the menu's Exit and a signal still end it.
+inline constexpr char kRefuseRemoteQuitSwitch[] = "shuttle-refuse-remote-quit";
+
 }  // namespace shuttle
 
 #endif  // CHROME_BROWSER_SHUTTLE_SWITCHES_H_

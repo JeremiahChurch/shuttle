@@ -128,6 +128,9 @@ connection filtered to the session (content hook `DevToolsManagerDelegate::Creat
 
 - `Target.getTargets`/discovery/auto-attach: only the session's tabs; attach/close/activate on foreign targets → error.
 - `Target.createTarget` → a leased tab; `Browser.close` → close-session (never quits the browser).
+- The browser-wide endpoint can end the browser for everyone (`Browser.close`, `Browser.crash`, a tab on
+  `chrome://quit`). Start a shared browser with `--shuttle-refuse-remote-quit` to refuse those; Exit in the menu and
+  a signal still end it. Checked by `scripts/test-refuse-remote-quit.mjs`.
 - Browser contexts/cookies (`Storage.*`) map to the agent's partition.
 - Page endpoints (`/devtools/page/<id>`) can't reach other targets. The browser-wide endpoint stays open for tooling
   and DevTools; agents are told to use their session endpoint.

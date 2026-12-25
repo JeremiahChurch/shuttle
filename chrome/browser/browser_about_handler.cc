@@ -7,6 +7,7 @@
 #include <string>
 
 #include "base/check.h"
+#include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/notreached.h"
@@ -15,6 +16,7 @@
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/policy/chrome_policy_blocklist_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/shuttle/switches.h"
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/url_constants.h"
@@ -89,6 +91,11 @@ bool HandleNonNavigationAboutURL(const GURL& url,
         URLBlocklistState::URL_IN_BLOCKLIST) {
       return true;
     }
+  }
+
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+          shuttle::kRefuseRemoteQuitSwitch)) {
+    return true;
   }
 
   const std::string spec(url.spec());

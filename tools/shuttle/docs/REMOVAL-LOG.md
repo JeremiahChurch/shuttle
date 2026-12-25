@@ -1835,3 +1835,10 @@ the fragment, instead of replacing it with `about:blank`. This preserves
 pages still become blank on transfer. The agent-tabs probe checks the enabled
 and disabled cases, noncanonical hosts, page startup, session membership and the
 agent's cookies. Preserved extension destinations require a stable extension ID.
+
+## Shared browser that remote clients can't end (`--shuttle-refuse-remote-quit`)
+
+When several programs share one browser, any of them could end it for all with `Browser.close`, `Browser.crash` or a
+browser-wide tab on `chrome://quit`. With the switch, `ChromeDevToolsSessionBase::HandleCommand` answers the two
+commands with an error and `HandleNonNavigationAboutURL` ignores `chrome://quit` and `chrome://restart`, typed ones
+too. Off by default, so scripts that own their browser keep closing it. `test-refuse-remote-quit.mjs` covers both.
