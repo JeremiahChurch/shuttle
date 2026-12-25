@@ -190,8 +190,10 @@ def login(run, tab, mode='one', pick=0):
     assert wait(lambda: run.status()['ceremony']['gate'] == 'ready', 15), run.status()
     run.post(tab, {'nativePrototypeFixture': mode})
     inspect = {'operation': 'inspect', **run.scope(tab)}
-    meta = wait(lambda: (lambda m: m if m['status'] not in ('waiting_for_request', 'prompt_pending') else None)(run.send(inspect)), 10)
-    return meta
+    # stale_request: also while the prompt's own frame loads. The broker keeps polling through it too.
+    polling = ('waiting_for_request', 'prompt_pending', 'stale_request')
+    meta = wait(lambda: (lambda m: m if m['status'] not in polling else None)(run.send(inspect)), 10)
+    return meta or run.send(inspect)
 
 
 def approve(run, tab, meta, candidate):
