@@ -860,7 +860,8 @@ void ReleaseTab(const ToolContext& context,
       base::DictValue().Set("targetId", target_id).Set("closed", true))));
 }
 
-// Waits for the next primary main frame navigation to finish.
+// Waits for the next primary main frame navigation to start and finish. One
+// that was under way before (a new tab's about:blank) doesn't count.
 class NavigationWaiter : public content::WebContentsObserver {
  public:
   static void Start(content::WebContents* contents, ToolCallback callback) {
@@ -877,8 +878,13 @@ class NavigationWaiter : public content::WebContentsObserver {
   }
   ~NavigationWaiter() override = default;
 
+  void DidStartNavigation(content::NavigationHandle* handle) override {
+    started_.insert(handle->GetNavigationId());
+  }
+
   void DidFinishNavigation(content::NavigationHandle* handle) override {
-    if (!handle->IsInPrimaryMainFrame() || handle->IsSameDocument()) {
+    if (!handle->IsInPrimaryMainFrame() || handle->IsSameDocument() ||
+        !started_.contains(handle->GetNavigationId())) {
       return;
     }
     base::DictValue result;
@@ -907,6 +913,7 @@ class NavigationWaiter : public content::WebContentsObserver {
   }
 
   ToolCallback callback_;
+  std::set<int64_t> started_;
   base::OneShotTimer timer_;
 };
 
