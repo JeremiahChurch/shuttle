@@ -101,7 +101,8 @@ try {
   const tabInfo = await evaluate(es,`chrome.tabs.query({}).then(t=>t.filter(x=>x.url?.includes('/parent-'))) `);
   console.log('agent chrome.tabs metadata',JSON.stringify(tabInfo.map(t=>({id:t.id,groupId:t.groupId,index:t.index,windowId:t.windowId}))));
   const first = tabInfo.find(t=>t.url===url('/parent-a'));
-  // Open in the interior of the agent's group while the first request is pending.
+  // A tab that an extension opens inside the agent's group is the person's: it
+  // loads once, outside the group.
   const seed = await evaluate(es,`chrome.tabs.create(${JSON.stringify({url:url('/userseed'),active:false,index:0,windowId:first.windowId})})`);
   await sleep(800);
   const seedTarget = (await control.send('Target.getTargets')).targetInfos.find(t=>t.url===url('/userseed'));
@@ -112,7 +113,7 @@ try {
   await sleep(2500);
   const after = (await tool('list-sessions')).sessions.find(s=>s.sessionId===session.sessionId).tabs;
   const infos = (await control.send('Target.getTargets')).targetInfos.filter(x=>x.type==='page');
-  check('extension new tab destination',mode==='baseline' ? after.some(x=>x.url==='about:blank') : after.some(x=>x.url===url('/slow-extension')),{created:created.url,tabs:after.map(x=>({url:x.url,targetId:x.targetId})),pages:infos.map(x=>({url:x.url,targetId:x.targetId}))});
+  check('extension new tab destination',mode==='baseline' ? after.some(x=>x.url==='about:blank') : infos.some(x=>x.url===url('/slow-extension')) && !after.some(x=>x.url===url('/slow-extension') || x.url==='about:blank'),{created:created.url,tabs:after.map(x=>({url:x.url,targetId:x.targetId})),pages:infos.map(x=>({url:x.url,targetId:x.targetId}))});
   // A normal tab must retain both extension scripts and the requested URL.
   const normal = await evaluate(es,`chrome.tabs.create(${JSON.stringify({url:url('/normal'),active:false,index:0,windowId:first.windowId})})`);
   await sleep(1500);
@@ -190,7 +191,7 @@ try {
     const firstRequests = requests.filter(x=>x.url==='/slow-extension');
     if (keeper) check('extension first request uses Google Chrome identity',firstRequests.length===1&&firstRequests.every(x=>x.brands.includes('Google Chrome')),firstRequests);
     else console.log('SKIP browser brand check: set SHUTTLE_UA_KEEPER');
-    check('extension first request uses agent cookies',firstRequests.length===1&&firstRequests[0].cookie==='lane=agent',firstRequests);
+    check('extension first request uses personal cookies',firstRequests.length===1&&firstRequests[0].cookie==='lane=person',firstRequests);
     const normalRequests=requests.filter(x=>x.url==='/normal');
     check('ordinary first request uses personal cookies',normalRequests.length===1&&normalRequests[0].cookie==='lane=person',normalRequests);
     if(keeper)check('ordinary first request uses Google Chrome identity',normalRequests.every(x=>x.brands.includes('Google Chrome')),normalRequests);
