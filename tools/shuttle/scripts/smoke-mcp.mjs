@@ -269,6 +269,14 @@ const img = cap.result?.content?.[0];
 check(img?.type === 'image' && img.data.length > 1000, 'capture-tab', `${img?.mimeType} ${img?.data?.length} b64 chars`);
 const nav = await tool('navigate-tab', { targetId: tb.targetId, url: siteUrl('/show') });
 check(nav.committed === true, 'navigate-tab waits for commit', JSON.stringify(nav));
+// A new tab's own about:blank may still be loading: it must not answer for the navigation.
+const early = await Promise.all(Array.from({ length: 5 }, async () => {
+  const t = await tool('allocate-tab', { sessionId: sb.sessionId });
+  const r = await tool('navigate-tab', { targetId: t.targetId, url: siteUrl('/show') });
+  await tool('release-tab', { targetId: t.targetId });
+  return r.url;
+}));
+check(early.every((u) => u === siteUrl('/show')), 'navigate-tab on a new tab answers for its own page', early.join(' '));
 
 // Persistence prep: a persistent and a session cookie in smoke-persist and smoke-nopersist.
 for (const [agent, v, sv] of [['smoke-persist', 'persist', 'persist'], ['smoke-nopersist', 'kept', 'gone']]) {
