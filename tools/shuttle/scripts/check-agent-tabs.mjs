@@ -198,11 +198,13 @@ try {
     // The same rule for a link on the person's page, with the agent's tab active.
     await evaluate(es,`chrome.tabs.update(${first.id},{active:true}).then(()=>true)`);
     await until(()=>evaluate(es,`chrome.tabs.get(${first.id}).then(t=>t.active)`),'agent tab active');
+    const agentTabs=async()=>(await tool('list-sessions')).sessions.find(s=>s.sessionId===session.sessionId).tabs;
+    const agentBefore=(await agentTabs()).map(t=>t.targetId);
     await evaluate(ns,`(()=>{const a=document.createElement('a');a.href=${JSON.stringify(url('/person-link'))};a.target='_blank';document.body.append(a);a.click();return true})()`);
     await sleep(2000);
     const personLink=requests.filter(x=>x.url==='/person-link');
-    const inAgent=(await tool('list-sessions')).sessions.find(s=>s.sessionId===session.sessionId).tabs;
-    check('person page link stays the person\'s and loads once',personLink.length===1&&personLink[0].cookie==='lane=person'&&!inAgent.some(t=>t.url===url('/person-link')||t.url==='about:blank'),{personLink,tabs:inAgent.map(t=>t.url)});
+    const joined=(await agentTabs()).filter(t=>!agentBefore.includes(t.targetId)).map(t=>t.url);
+    check('person page link stays the person\'s and loads once',personLink.length===1&&personLink[0].cookie==='lane=person'&&!joined.length,{personLink,joined});
     await tool('create-agent',{id:'probe-granted',extensions:{[ext]:true}});
     const gs=await tool('open-session',{agent:'probe-granted',idleMinutes:0});
     const gt=await tool('allocate-tab',{sessionId:gs.sessionId,url:url('/grant-at-create')});

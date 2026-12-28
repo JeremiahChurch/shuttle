@@ -1231,6 +1231,13 @@ void SessionManager::AdoptTab(base::WeakPtr<content::WebContents> contents,
   // and other WebUI) don't belong in agent storage: they become about:blank.
   // Pages of an extension that the agent may use stay, such as 1Password's
   // setup and unlock pages.
+  auto may_open = [&](const GURL& url) {
+    return url.SchemeIsHTTPOrHTTPS() ||
+           (url.SchemeIs(extensions::kExtensionScheme) &&
+            crx_file::id_util::IdIsValid(url.host()) &&
+            !std::ranges::contains(registry_->BlockedExtensions(agent_id),
+                                   url.host()));
+  };
   // The visible URL includes an address that was typed just before the tab
   // joined the group. A pending POST isn't repeated (it would become a GET).
   content::NavigationEntry* pending =
@@ -1238,18 +1245,17 @@ void SessionManager::AdoptTab(base::WeakPtr<content::WebContents> contents,
   const bool pending_post = pending && pending->GetHasPostData();
   GURL url = pending_post ? contents->GetLastCommittedURL()
                           : contents->GetVisibleURL();
-  if ((url.is_empty() || url.IsAboutBlank()) && pending && !pending_post) {
+  if (!may_open(url) && pending && !pending_post) {
     // Still loading its first page (e.g. a link dropped into the group): that
     // page, as a new navigation. The virtual URL keeps a view-source: prefix,
     // so that isn't opened as a live page.
     url = pending->GetVirtualURL();
   }
-  const bool allowed_extension =
-      url.SchemeIs(extensions::kExtensionScheme) &&
-      crx_file::id_util::IdIsValid(url.host()) &&
-      !std::ranges::contains(registry_->BlockedExtensions(agent_id),
-                             url.host());
-  if (!url.SchemeIsHTTPOrHTTPS() && !allowed_extension) {
+  if (!may_open(url)) {
+    // On its way to a page that agents can't open: the page it shows now.
+    url = contents->GetLastCommittedURL();
+  }
+  if (!may_open(url)) {
     url = GURL(url::kAboutBlankURL);
   }
   bool active = tab_strip->active_index() == location.index;
