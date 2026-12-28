@@ -1231,18 +1231,18 @@ void SessionManager::AdoptTab(base::WeakPtr<content::WebContents> contents,
   // and other WebUI) don't belong in agent storage: they become about:blank.
   // Pages of an extension that the agent may use stay, such as 1Password's
   // setup and unlock pages.
-  GURL url = contents->GetLastCommittedURL();
-  if (url.is_empty()) {
+  // The visible URL includes an address that was typed just before the tab
+  // joined the group. A pending POST isn't repeated (it would become a GET).
+  content::NavigationEntry* pending =
+      contents->GetController().GetPendingEntry();
+  const bool pending_post = pending && pending->GetHasPostData();
+  GURL url = pending_post ? contents->GetLastCommittedURL()
+                          : contents->GetVisibleURL();
+  if ((url.is_empty() || url.IsAboutBlank()) && pending && !pending_post) {
     // Still loading its first page (e.g. a link dropped into the group): that
-    // page, as a new navigation. Not a POST (it would become a GET).
-    // The virtual URL keeps a view-source: prefix, so that isn't opened as a
-    // live page.
-    content::NavigationEntry* pending =
-        contents->GetController().GetPendingEntry();
-    if (pending && contents->GetController().IsInitialBlankNavigation() &&
-        !pending->GetHasPostData()) {
-      url = pending->GetVirtualURL();
-    }
+    // page, as a new navigation. The virtual URL keeps a view-source: prefix,
+    // so that isn't opened as a live page.
+    url = pending->GetVirtualURL();
   }
   const bool allowed_extension =
       url.SchemeIs(extensions::kExtensionScheme) &&

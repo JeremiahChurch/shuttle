@@ -195,6 +195,14 @@ try {
     const normalRequests=requests.filter(x=>x.url==='/normal');
     check('ordinary first request uses personal cookies',normalRequests.length===1&&normalRequests[0].cookie==='lane=person',normalRequests);
     if(keeper)check('ordinary first request uses Google Chrome identity',normalRequests.every(x=>x.brands.includes('Google Chrome')),normalRequests);
+    // The same rule for a link on the person's page, with the agent's tab active.
+    await evaluate(es,`chrome.tabs.update(${first.id},{active:true}).then(()=>true)`);
+    await until(()=>evaluate(es,`chrome.tabs.get(${first.id}).then(t=>t.active)`),'agent tab active');
+    await evaluate(ns,`(()=>{const a=document.createElement('a');a.href=${JSON.stringify(url('/person-link'))};a.target='_blank';document.body.append(a);a.click();return true})()`);
+    await sleep(2000);
+    const personLink=requests.filter(x=>x.url==='/person-link');
+    const inAgent=(await tool('list-sessions')).sessions.find(s=>s.sessionId===session.sessionId).tabs;
+    check('person page link stays the person\'s and loads once',personLink.length===1&&personLink[0].cookie==='lane=person'&&!inAgent.some(t=>t.url===url('/person-link')||t.url==='about:blank'),{personLink,tabs:inAgent.map(t=>t.url)});
     await tool('create-agent',{id:'probe-granted',extensions:{[ext]:true}});
     const gs=await tool('open-session',{agent:'probe-granted',idleMinutes:0});
     const gt=await tool('allocate-tab',{sessionId:gs.sessionId,url:url('/grant-at-create')});
@@ -204,6 +212,8 @@ try {
     const popup=await evaluate(s1,`window.open(${JSON.stringify(url('/slow-popup'))},'_blank','noopener');true`,lane);
     await sleep(2000);
     check('agent window.open keeps URL',(await tool('list-sessions')).sessions.find(x=>x.sessionId===session.sessionId).tabs.some(t=>t.url===url('/slow-popup')));
+    const popupRequests=requests.filter(x=>x.url==='/slow-popup');
+    check('agent window.open uses agent cookies, once',popupRequests.length===1&&popupRequests[0].cookie==='lane=agent',popupRequests);
   }
 } catch(e) {check('probe completed',false,e.stack);}
 finally {
